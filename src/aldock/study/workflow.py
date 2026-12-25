@@ -32,7 +32,9 @@ class Study:
         self.vina = resolve(base, cfg["vina"])
         self.gnina = resolve(base, cfg["gnina"])
         self.binary = resolve(base, cfg.get("gnina_binary", cfg["gnina"]))
-        self.device = int(cfg.get("cnn_device", 0))
+        self.device = cfg.get("cnn_device", 0)
+        if self.device is not None and (type(self.device) is not int or self.device < 0):
+            raise ValueError("cnn_device must be a nonnegative local index or null for CPU")
         self.configured = set(cfg["runs"])
         self.stop_after = cfg.get("stop_after")
         if "stop_after" in cfg and (type(self.stop_after) is not int or self.stop_after < 1):

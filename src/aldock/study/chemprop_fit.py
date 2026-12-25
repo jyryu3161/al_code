@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 from aldock.models import split_indices
+from aldock.study.parameters import DEFAULT, Network
 
 
 class Graphs:
@@ -82,7 +83,7 @@ class Graphs:
         return graph
 
 
-def native_config(device):
+def native_config(device, options=DEFAULT.network):
     """Use the Chemprop 1.6.1 directed message passing network and featurizer."""
     from chemprop.args import TrainArgs
 
@@ -101,6 +102,20 @@ def native_config(device):
         "mean",
         2,
     )
+    for field in (
+        "hidden_size",
+        "depth",
+        "dropout",
+        "ffn_num_layers",
+        "epochs",
+        "warmup_epochs",
+        "batch_size",
+        "init_lr",
+        "max_lr",
+        "final_lr",
+    ):
+        setattr(cfg, field, getattr(options, field))
+    cfg.ffn_hidden_size = options.hidden_size
     return cfg
 
 
@@ -114,6 +129,7 @@ class Member:
     split_seed: int
     epoch: int
     best_loss: float
+    options: Network = DEFAULT.network
 
     @torch.inference_mode()
     def predict_batch(self, batch):
@@ -146,6 +162,8 @@ class Member:
             validation_loss=float(self.best_loss),
             weights={k: v.detach().cpu() for k, v in self.network.state_dict().items()},
         )
+        if self.options != DEFAULT.network:
+            state["options"] = self.options.model_dump()
         tmp = dest.with_suffix(".tmp")
         torch.save(state, tmp)
         tmp.replace(dest)
@@ -157,7 +175,8 @@ class Member:
         state = torch.load(path, map_location="cpu", weights_only=True)
         if state["chemprop"] != version("chemprop"):
             raise ValueError("Checkpoint Chemprop version does not match")
-        native = MoleculeModel(native_config(device))
+        options = Network.model_validate(state.get("options", {}))
+        native = MoleculeModel(native_config(device, options))
         native.load_state_dict(state["weights"], strict=True)
         return cls(
             native.to(device).eval(),
@@ -168,14 +187,17 @@ class Member:
             state["split_seed"],
             state["restored_epoch"],
             state["validation_loss"],
+            options,
         )
 
 
-def fit_member(graphs, train, target, spec, seed, groups=None, *, split_seed=None):
+def fit_member(
+    graphs, train, target, spec, seed, groups=None, *, split_seed=None, options=DEFAULT.network
+):
     from chemprop.models import MoleculeModel
     from chemprop.nn_utils import NoamLR
 
-    cfg = native_config(spec.device)
+    cfg = native_config(spec.device, options)
     split_seed = seed if split_seed is None else split_seed
     train = np.asarray(train, dtype=int)
     target = np.asarray(target, dtype=float)
@@ -238,12 +260,12 @@ def fit_member(graphs, train, target, spec, seed, groups=None, *, split_seed=Non
             state = copy.deepcopy(net.state_dict())
             best = mse
             best_epoch = epoch
-        if epoch - best_epoch >= 10:
+        if epoch - best_epoch >= options.patience:
             break
     if state is None:
         raise ValueError("Graph fit did not converge")
     net.load_state_dict(state)
-    return Member(net.eval(), mu, scale, val, int(seed), int(split_seed), best_epoch, best)
+    return Member(net.eval(), mu, scale, val, int(seed), int(split_seed), best_epoch, best, options)
 
 
 def graph_regression(graphs, train, target, test, spec, seed, groups):
@@ -261,7 +283,9 @@ def ensemble_predictions(models, graphs, indices, batch=50):
     return preds.mean(0), preds.std(0, ddof=0)
 
 
-def fit_committee(graphs, train, target, spec, seed, groups=None, members=5):
+def fit_committee(
+    graphs, train, target, spec, seed, groups=None, members=5, *, options=DEFAULT.network
+):
     """Use a common split and different network and minibatch seeds."""
     if members < 2:
         raise ValueError("At least two members are required")
@@ -271,5 +295,9 @@ def fit_committee(graphs, train, target, spec, seed, groups=None, members=5):
     for i in range(members):
         local = int(seed) + i * 100003
         initialize(local)
-        nets.append(fit_member(graphs, train, target, spec, local, groups, split_seed=int(seed)))
+        nets.append(
+            fit_member(
+                graphs, train, target, spec, local, groups, split_seed=int(seed), options=options
+            )
+        )
     return nets

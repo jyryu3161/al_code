@@ -1,0 +1,58 @@
+name: Reproducibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: CPU, synthetic screen and restart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      NUMBA_NUM_THREADS: "1"
+      PYTHONHASHSEED: "0"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Install pinned packages
+        run: |
+          python -m pip install uv==0.11.7
+          ./install.sh --profile cpu --python "$(command -v python)" --installer uv
+      - name: Verify code and examples without study data
+        run: |
+          source .venv/bin/activate
+          ./scripts/ci.sh
+  paper:
+    name: Paper dependencies with pip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      - name: Install analysis environment and test the archive guard
+        run: |
+          ./install.sh --profile paper --python "$(command -v python)" --installer pip
+          ./reproduce.sh --help
+          printf invalid > "$RUNNER_TEMP/damaged.zip"
+          if ./reproduce.sh --data "$RUNNER_TEMP/damaged.zip" 2> "$RUNNER_TEMP/check.log"; then exit 1; fi
+          grep -q 'does not match the data release' "$RUNNER_TEMP/check.log"
+          test ! -d runs/paper

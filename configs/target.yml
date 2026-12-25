@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=./screen.schema.json
+# Example pilot. Replace KINASE_X and all three input files before use.
+# Check eligibility and contact coverage before scaling the request budget.
+# Paths are relative to this YAML. Each acquisition requests 2 x training_cap.
+format_version: 1
+library: ../inputs/library.csv
+workspace: ../runs/example-target
+targets:
+  KINASE_X:
+    reference: ../inputs/reference.sdf
+    receptor: ../inputs/receptor.pdbqt
+    seed: 42
+    vina_seed: 76381
+engines:
+  vina: ../tools/vina
+  gnina: ../tools/gnina-launch
+  gnina_binary: ../tools/gnina
+  vina_sha256: f31f774f723bba7bbe6e9d1c47577020eea9a8da16424284c043d22593570644
+  gnina_sha256: 3340c1f49cd3c7c84d8699182a1c6af13c7fa2a22448d1204640446106f72172
+  cnn_device: null
+execution:
+  workers: 4
+  graph_jobs: 2
+  graph_batch_size: 512
+  device: cpu
+design:
+  initial: 128
+  training_cap: 32
+  acquisitions: 3
+  schedule_cycles: 3
+  members: 5
+  top: 64
+  clusters: 8
+  priority_per_target: 4
+docking:
+  exhaustiveness: 8
+  modes: 3
+  energy_range: 5.0
+  box_angstrom: 20.0
+  timeout_s: 14400
+  cnn_seed: 1742
+  cnn_chunk: 32
+parameters:
+  similarity_min: 0.1
+  exploration_start: 0.8
+  exploration_end: 0.2
+  network:
+    hidden_size: 300
+    depth: 3
+    dropout: 0.0
+    ffn_num_layers: 2
+    epochs: 30
+    warmup_epochs: 2
+    batch_size: 50
+    patience: 10
+    init_lr: 0.0001
+    max_lr: 0.001
+    final_lr: 0.0001
+    validation_fraction: 0.2
+    validation_split: random
+  thresholds:
+    rmsd_angstrom: 2.0
+    residue_jaccard: 0.3
+    donor_acceptor_angstrom: 3.5
+    min_angle_degrees: 120.0
+    mcs_timeout_s: 60
+  diversity:
+    dimensions: 50
+    neighbors: 15
+    min_dist: 0.1
+    seed: 42
+    kmeans_restarts: 20
+    kmeans_iterations: 500

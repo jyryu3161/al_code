@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Cite the software version and the dataset used in your analysis."
+title: "ALDock: Pool-based active learning for molecular docking"
+type: software
+authors:
+  - name: "Active Learning Molecular Docking Team"
+version: "0.2.0"
+date-released: "2026-12-26"
+license: MIT
+repository-code: "https://github.com/jyryu3161/al_code"
+url: "https://github.com/jyryu3161/al_code"
+keywords:
+  - active learning
+  - virtual screening
+  - molecular docking
+  - graph neural networks
+  - reproducibility

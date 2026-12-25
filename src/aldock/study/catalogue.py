@@ -46,7 +46,9 @@ def compute(job):
     return len(raw)
 
 
-def catalogue(source, targets, root, jobs=1):
+def catalogue(source, targets, root, jobs=1, *, similarity_min=MIN_SIM):
+    if type(similarity_min) not in (int, float) or not 0 <= similarity_min <= 1:
+        raise ValueError("Similarity threshold must be between zero and one")
     if jobs < 1:
         raise ValueError("Worker count must be positive")
     cache = root / "features"
@@ -56,7 +58,7 @@ def catalogue(source, targets, root, jobs=1):
         rdkit=rdBase.rdkitVersion,
         targets=list(targets),
         references=[file_hash(f) for f in targets.values()],
-        threshold=MIN_SIM,
+        threshold=similarity_min,
         excluded_elements=sorted(UNSUPPORTED),
         version=2,
     )
@@ -102,7 +104,7 @@ def assemble(root):
             c["valid"] += len(valid)
             c["unique"] += len(unique)
             key = f"sim_{j}"
-            eligible = unique.loc[unique[key] >= MIN_SIM]
+            eligible = unique.loc[unique[key] >= plan["threshold"]]
             c["similarity_pass"] += len(eligible)
             final = eligible.loc[~eligible.incompatible.astype(bool), [*FIELDS, key]].copy()
             final.rename(columns={key: "similarity"}, inplace=True)
@@ -142,11 +144,12 @@ def main(argv=None):
     p.add_argument("output", type=Path)
     p.add_argument("--reference", nargs=2, action="append", metavar=("NAME", "SDF"), required=True)
     p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--similarity-min", type=float, default=MIN_SIM)
     a = p.parse_args(argv)
     targets = {k: Path(v) for k, v in a.reference}
     if len(targets) != len(a.reference) or not all(t.replace("_", "").isalnum() for t in targets):
         p.error("Use distinct alphanumeric target labels.")
-    catalogue(a.source, targets, a.output, a.jobs)
+    catalogue(a.source, targets, a.output, a.jobs, similarity_min=a.similarity_min)
     assemble(a.output)
 
 

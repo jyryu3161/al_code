@@ -1,0 +1,91 @@
+{
+  "archive_sha256": {
+    "data": "1d91649795719a614c2a0ec57a4fd55748d763190d05009c4b7d548887fbd5df",
+    "pools": "a1b4cccfbd225adafa63f0ecd6aee71f4b5e235561f4c230092803586ca6c4c3"
+  },
+  "assignments": 60,
+  "computed_summary_tables": [
+    "summary",
+    "rounds",
+    "phases",
+    "similarity",
+    "failures",
+    "nominations_by_round",
+    "projection",
+    "size_strata",
+    "standardized"
+  ],
+  "environment": {
+    "architecture": "x86_64",
+    "llvmlite": "0.44.0",
+    "matplotlib": "3.10.8",
+    "numba": "0.61.0",
+    "numpy": "1.26.4",
+    "pandas": "2.3.3",
+    "python": "3.10.12",
+    "rdkit": "2025.9.6",
+    "scikit-learn": "1.6.1",
+    "scipy": "1.13.1",
+    "umap-learn": "0.5.9.post2"
+  },
+  "figure_png_matches": {
+    "Figure_1.png": true,
+    "Figure_2.png": true,
+    "Figure_3.png": true,
+    "Figure_4.png": true
+  },
+  "matching_print_tables": [
+    "Table_1",
+    "Table_S1",
+    "Table_S2",
+    "Table_S3",
+    "Table_S4",
+    "Table_S5",
+    "Table_S6"
+  ],
+  "pools": {
+    "acquired": 122880,
+    "prediction_rows": 117113340,
+    "rounds": 30
+  },
+  "priority_products": 20,
+  "screening_or_training_run": false,
+  "status": "passed",
+  "targets": [
+    {
+      "clustered": 1000,
+      "eligible_ranked": 17438,
+      "failed": 4793,
+      "nominated": 30,
+      "poses": 181357,
+      "requested": 65536,
+      "scored": 60743,
+      "target": "STK33"
+    },
+    {
+      "clustered": 1000,
+      "eligible_ranked": 10622,
+      "failed": 3497,
+      "nominated": 30,
+      "poses": 185590,
+      "requested": 65536,
+      "scored": 62039,
+      "target": "MAP2K4"
+    }
+  ],
+  "umap_refit": {
+    "MAP2K4": {
+      "cluster_ids_identical": true,
+      "coordinates_identical": true,
+      "n_shared": 30,
+      "representatives_identical": true
+    },
+    "STK33": {
+      "cluster_ids_identical": true,
+      "coordinates_identical": true,
+      "n_shared": 30,
+      "representatives_identical": true
+    }
+  },
+  "unique_products": 59
+}

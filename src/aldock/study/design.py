@@ -13,6 +13,7 @@ import pandas as pd
 from rdkit import Chem
 
 from aldock.study.dock_batch import file_hash, lock_design
+from aldock.study.parameters import Settings, settings
 from aldock.study.screen_library import FIELDS, MIN_SIM, describe, reference
 from aldock.vina_gnina import Sampling
 
@@ -124,9 +125,28 @@ class ModelPlan(Plan):
             raise ValueError("Invalid tree search or bootstrap count")
 
 
-def parse_plan(settings):
-    cls = ModelPlan if "surrogate" in settings else Plan
-    return cls(**settings)
+@dataclass(frozen=True, kw_only=True)
+class ConfiguredPlan(Plan):
+    """Additional settings for a primary study, persisted in its design lock."""
+
+    parameters: dict
+
+    def __post_init__(self):
+        super().__post_init__()
+        checked = Settings.model_validate(self.parameters)
+        object.__setattr__(self, "parameters", checked.model_dump())
+
+
+def parse_plan(values):
+    if not isinstance(values, dict):
+        raise ValueError("Expected a JSON object for a study plan")
+    cls = ModelPlan if "surrogate" in values else Plan
+    if "parameters" in values:
+        cls = ConfiguredPlan
+    try:
+        return cls(**values)
+    except TypeError as exc:
+        raise ValueError(f"Invalid plan field: {exc}") from exc
 
 
 def read_plan(folder):
@@ -166,7 +186,7 @@ def sampler(plan, vina, receptor, ref):
     )
 
 
-def starting_panel(path, ref):
+def starting_panel(path, ref, threshold=MIN_SIM):
     """Only external structures for fresh docking. No response values enter the workflow."""
     cols = [*FIELDS, "similarity"]
     if path is None:
@@ -181,7 +201,7 @@ def starting_panel(path, ref):
             raw = [describe(i, cid, smi, [fp]) for i, (cid, smi) in enumerate(rows)]
         valid = pd.DataFrame([r for r in raw if r is not None], columns=[*cols, "incompatible"])
         unique = valid.drop_duplicates("key", keep="first")
-        similar = unique[unique.similarity >= MIN_SIM]
+        similar = unique[unique.similarity >= threshold]
         panel = similar.loc[~similar.incompatible.astype(bool), cols].copy()
         if not panel.CID.is_unique:
             raise ValueError("Non-unique reference identifier")
@@ -237,7 +257,10 @@ def initialize_run(folder, catalogue, ref, receptor, plan, panel_file=None):
     expected = spec["design"]["references"][spec["design"]["targets"].index(target)]
     if file_hash(ref) != expected:
         raise ValueError("Reference and library disagree")
-    settings = dict(
+    threshold = settings(plan).similarity_min
+    if spec["design"].get("threshold", MIN_SIM) != threshold:
+        raise ValueError("The catalogue and target plan use different similarity thresholds")
+    design = dict(
         version=1,
         target=target,
         catalogue_sha256=file_hash(path),
@@ -251,8 +274,8 @@ def initialize_run(folder, catalogue, ref, receptor, plan, panel_file=None):
         objective="maximize",
         prior_outcomes_used=False,
     )
-    lock_design(folder / "design.json", settings)
-    panel, counts = starting_panel(panel_file, ref)
+    lock_design(folder / "design.json", design)
+    panel, counts = starting_panel(panel_file, ref, threshold)
     size = int(spec["counts"]["eligible"])
     if len(panel) > plan.initial or size < plan.initial - len(panel):
         raise ValueError("Initial sample size incompatible with library")

@@ -1,0 +1,683 @@
+{
+  "$defs": {
+    "Design": {
+      "additionalProperties": false,
+      "properties": {
+        "initial": {
+          "default": 4096,
+          "minimum": 3,
+          "title": "Initial",
+          "type": "integer"
+        },
+        "training_cap": {
+          "default": 2048,
+          "minimum": 1,
+          "title": "Training Cap",
+          "type": "integer"
+        },
+        "acquisitions": {
+          "default": 15,
+          "minimum": 1,
+          "title": "Acquisitions",
+          "type": "integer"
+        },
+        "schedule_cycles": {
+          "default": 20,
+          "minimum": 1,
+          "title": "Schedule Cycles",
+          "type": "integer"
+        },
+        "members": {
+          "default": 5,
+          "minimum": 2,
+          "title": "Members",
+          "type": "integer"
+        },
+        "top": {
+          "default": 1000,
+          "minimum": 3,
+          "title": "Top",
+          "type": "integer"
+        },
+        "clusters": {
+          "default": 30,
+          "minimum": 2,
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "priority_per_target": {
+          "default": 10,
+          "minimum": 1,
+          "title": "Priority Per Target",
+          "type": "integer"
+        }
+      },
+      "title": "Design",
+      "type": "object"
+    },
+    "Diversity": {
+      "additionalProperties": false,
+      "properties": {
+        "dimensions": {
+          "default": 50,
+          "minimum": 2,
+          "title": "Dimensions",
+          "type": "integer"
+        },
+        "neighbors": {
+          "default": 15,
+          "minimum": 2,
+          "title": "Neighbors",
+          "type": "integer"
+        },
+        "min_dist": {
+          "default": 0.1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Dist",
+          "type": "number"
+        },
+        "seed": {
+          "default": 42,
+          "exclusiveMaximum": 2147483648,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "kmeans_restarts": {
+          "default": 20,
+          "minimum": 1,
+          "title": "Kmeans Restarts",
+          "type": "integer"
+        },
+        "kmeans_iterations": {
+          "default": 500,
+          "minimum": 1,
+          "title": "Kmeans Iterations",
+          "type": "integer"
+        }
+      },
+      "title": "Diversity",
+      "type": "object"
+    },
+    "Engines": {
+      "additionalProperties": false,
+      "properties": {
+        "vina": {
+          "minLength": 1,
+          "title": "Vina",
+          "type": "string"
+        },
+        "gnina": {
+          "minLength": 1,
+          "title": "Gnina",
+          "type": "string"
+        },
+        "gnina_binary": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gnina Binary"
+        },
+        "cnn_device": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cnn Device"
+        },
+        "vina_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vina Sha256"
+        },
+        "gnina_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gnina Sha256"
+        }
+      },
+      "required": [
+        "vina",
+        "gnina"
+      ],
+      "title": "Engines",
+      "type": "object"
+    },
+    "Execution": {
+      "additionalProperties": false,
+      "properties": {
+        "workers": {
+          "default": 4,
+          "minimum": 1,
+          "title": "Workers",
+          "type": "integer"
+        },
+        "graph_jobs": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Graph Jobs",
+          "type": "integer"
+        },
+        "graph_batch_size": {
+          "default": 512,
+          "minimum": 1,
+          "title": "Graph Batch Size",
+          "type": "integer"
+        },
+        "device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda"
+          ],
+          "title": "Device",
+          "type": "string"
+        }
+      },
+      "title": "Execution",
+      "type": "object"
+    },
+    "Network": {
+      "additionalProperties": false,
+      "properties": {
+        "hidden_size": {
+          "default": 300,
+          "minimum": 1,
+          "title": "Hidden Size",
+          "type": "integer"
+        },
+        "depth": {
+          "default": 3,
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "dropout": {
+          "default": 0.0,
+          "exclusiveMaximum": 1.0,
+          "minimum": 0.0,
+          "title": "Dropout",
+          "type": "number"
+        },
+        "ffn_num_layers": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Ffn Num Layers",
+          "type": "integer"
+        },
+        "epochs": {
+          "default": 30,
+          "minimum": 2,
+          "title": "Epochs",
+          "type": "integer"
+        },
+        "warmup_epochs": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Warmup Epochs",
+          "type": "integer"
+        },
+        "batch_size": {
+          "default": 50,
+          "minimum": 1,
+          "title": "Batch Size",
+          "type": "integer"
+        },
+        "patience": {
+          "default": 10,
+          "minimum": 1,
+          "title": "Patience",
+          "type": "integer"
+        },
+        "init_lr": {
+          "default": 0.0001,
+          "exclusiveMinimum": 0.0,
+          "title": "Init Lr",
+          "type": "number"
+        },
+        "max_lr": {
+          "default": 0.001,
+          "exclusiveMinimum": 0.0,
+          "title": "Max Lr",
+          "type": "number"
+        },
+        "final_lr": {
+          "default": 0.0001,
+          "exclusiveMinimum": 0.0,
+          "title": "Final Lr",
+          "type": "number"
+        },
+        "validation_fraction": {
+          "default": 0.2,
+          "exclusiveMaximum": 0.5,
+          "exclusiveMinimum": 0.0,
+          "title": "Validation Fraction",
+          "type": "number"
+        },
+        "validation_split": {
+          "default": "random",
+          "enum": [
+            "random",
+            "scaffold"
+          ],
+          "title": "Validation Split",
+          "type": "string"
+        }
+      },
+      "title": "Network",
+      "type": "object"
+    },
+    "Sampling": {
+      "additionalProperties": false,
+      "properties": {
+        "exhaustiveness": {
+          "default": 8,
+          "minimum": 1,
+          "title": "Exhaustiveness",
+          "type": "integer"
+        },
+        "modes": {
+          "default": 3,
+          "minimum": 1,
+          "title": "Modes",
+          "type": "integer"
+        },
+        "energy_range": {
+          "default": 5.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Energy Range",
+          "type": "number"
+        },
+        "box_angstrom": {
+          "default": 20.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Box Angstrom",
+          "type": "number"
+        },
+        "timeout_s": {
+          "default": 14400,
+          "minimum": 1,
+          "title": "Timeout S",
+          "type": "integer"
+        },
+        "cnn_seed": {
+          "default": 1742,
+          "exclusiveMaximum": 2147483648,
+          "minimum": 0,
+          "title": "Cnn Seed",
+          "type": "integer"
+        },
+        "cnn_chunk": {
+          "default": 32,
+          "minimum": 1,
+          "title": "Cnn Chunk",
+          "type": "integer"
+        }
+      },
+      "title": "Sampling",
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "similarity_min": {
+          "default": 0.1,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Similarity Min",
+          "type": "number"
+        },
+        "exploration_start": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exploration Start",
+          "type": "number"
+        },
+        "exploration_end": {
+          "default": 0.2,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exploration End",
+          "type": "number"
+        },
+        "network": {
+          "$ref": "#/$defs/Network",
+          "default": {
+            "hidden_size": 300,
+            "depth": 3,
+            "dropout": 0.0,
+            "ffn_num_layers": 2,
+            "epochs": 30,
+            "warmup_epochs": 2,
+            "batch_size": 50,
+            "patience": 10,
+            "init_lr": 0.0001,
+            "max_lr": 0.001,
+            "final_lr": 0.0001,
+            "validation_fraction": 0.2,
+            "validation_split": "random"
+          }
+        },
+        "thresholds": {
+          "$ref": "#/$defs/Thresholds",
+          "default": {
+            "rmsd_angstrom": 2.0,
+            "residue_jaccard": 0.3,
+            "donor_acceptor_angstrom": 3.5,
+            "min_angle_degrees": 120.0,
+            "mcs_timeout_s": 60
+          }
+        },
+        "diversity": {
+          "$ref": "#/$defs/Diversity",
+          "default": {
+            "dimensions": 50,
+            "neighbors": 15,
+            "min_dist": 0.1,
+            "seed": 42,
+            "kmeans_restarts": 20,
+            "kmeans_iterations": 500
+          }
+        }
+      },
+      "title": "Settings",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "receptor": {
+          "minLength": 1,
+          "title": "Receptor",
+          "type": "string"
+        },
+        "panel": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Panel"
+        },
+        "seed": {
+          "default": 42,
+          "maximum": 1073741824,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "vina_seed": {
+          "default": 76381,
+          "exclusiveMaximum": 2147483648,
+          "minimum": 0,
+          "title": "Vina Seed",
+          "type": "integer"
+        },
+        "reference_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Sha256"
+        },
+        "receptor_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Receptor Sha256"
+        },
+        "panel_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Panel Sha256"
+        },
+        "box_angstrom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Box Angstrom"
+        }
+      },
+      "required": [
+        "reference",
+        "receptor"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Thresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "rmsd_angstrom": {
+          "default": 2.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Rmsd Angstrom",
+          "type": "number"
+        },
+        "residue_jaccard": {
+          "default": 0.3,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Residue Jaccard",
+          "type": "number"
+        },
+        "donor_acceptor_angstrom": {
+          "default": 3.5,
+          "exclusiveMinimum": 0.0,
+          "title": "Donor Acceptor Angstrom",
+          "type": "number"
+        },
+        "min_angle_degrees": {
+          "default": 120,
+          "exclusiveMinimum": 0.0,
+          "maximum": 180.0,
+          "title": "Min Angle Degrees",
+          "type": "number"
+        },
+        "mcs_timeout_s": {
+          "default": 60,
+          "minimum": 1,
+          "title": "Mcs Timeout S",
+          "type": "integer"
+        }
+      },
+      "title": "Thresholds",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": 1,
+      "enum": [
+        1
+      ],
+      "title": "Format Version",
+      "type": "integer"
+    },
+    "library": {
+      "minLength": 1,
+      "title": "Library",
+      "type": "string"
+    },
+    "library_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Library Sha256"
+    },
+    "workspace": {
+      "minLength": 1,
+      "title": "Workspace",
+      "type": "string"
+    },
+    "targets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Target"
+      },
+      "minProperties": 1,
+      "title": "Targets",
+      "type": "object"
+    },
+    "engines": {
+      "$ref": "#/$defs/Engines"
+    },
+    "execution": {
+      "$ref": "#/$defs/Execution",
+      "default": {
+        "workers": 4,
+        "graph_jobs": 2,
+        "graph_batch_size": 512,
+        "device": "cpu"
+      }
+    },
+    "design": {
+      "$ref": "#/$defs/Design",
+      "default": {
+        "initial": 4096,
+        "training_cap": 2048,
+        "acquisitions": 15,
+        "schedule_cycles": 20,
+        "members": 5,
+        "top": 1000,
+        "clusters": 30,
+        "priority_per_target": 10
+      }
+    },
+    "docking": {
+      "$ref": "#/$defs/Sampling",
+      "default": {
+        "exhaustiveness": 8,
+        "modes": 3,
+        "energy_range": 5.0,
+        "box_angstrom": 20.0,
+        "timeout_s": 14400,
+        "cnn_seed": 1742,
+        "cnn_chunk": 32
+      }
+    },
+    "parameters": {
+      "$ref": "#/$defs/Settings",
+      "default": {
+        "similarity_min": 0.1,
+        "exploration_start": 0.8,
+        "exploration_end": 0.2,
+        "network": {
+          "batch_size": 50,
+          "depth": 3,
+          "dropout": 0.0,
+          "epochs": 30,
+          "ffn_num_layers": 2,
+          "final_lr": 0.0001,
+          "hidden_size": 300,
+          "init_lr": 0.0001,
+          "max_lr": 0.001,
+          "patience": 10,
+          "validation_fraction": 0.2,
+          "validation_split": "random",
+          "warmup_epochs": 2
+        },
+        "thresholds": {
+          "donor_acceptor_angstrom": 3.5,
+          "mcs_timeout_s": 60,
+          "min_angle_degrees": 120.0,
+          "residue_jaccard": 0.3,
+          "rmsd_angstrom": 2.0
+        },
+        "diversity": {
+          "dimensions": 50,
+          "kmeans_iterations": 500,
+          "kmeans_restarts": 20,
+          "min_dist": 0.1,
+          "neighbors": 15,
+          "seed": 42
+        }
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "library",
+    "workspace",
+    "targets",
+    "engines"
+  ],
+  "title": "Protocol",
+  "type": "object"
+}

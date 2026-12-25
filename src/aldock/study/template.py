@@ -17,6 +17,7 @@ from rdkit.Chem import rdFMCS
 
 from aldock.study.directional import TemplateContacts
 from aldock.study.dock_batch import file_hash
+from aldock.study.parameters import DEFAULT
 from aldock.vina_gnina import molecules_from_sdf
 
 
@@ -44,7 +45,7 @@ def rmsds(reference_xyz, query_xyz):
     return fixed, rms(y @ u @ v - x)
 
 
-def mcs_metrics(ref, query):
+def mcs_metrics(ref, query, timeout_s=60):
     a, b = Chem.RemoveHs(ref), Chem.RemoveHs(query)
     # The first matching pair reproduces the correspondence rule of the study.
     result = rdFMCS.FindMCS(
@@ -54,7 +55,7 @@ def mcs_metrics(ref, query):
         completeRingsOnly=True,
         atomCompare=rdFMCS.AtomCompare.CompareElements,
         bondCompare=rdFMCS.BondCompare.CompareOrder,
-        timeout=60,
+        timeout=timeout_s,
     )
     values = dict(
         mcs_atoms=result.numAtoms,
@@ -91,20 +92,26 @@ def mcs_metrics(ref, query):
 
 
 class Gate:
-    def __init__(self, receptor: Path, reference: Path):
+    def __init__(self, receptor: Path, reference: Path, thresholds=DEFAULT.thresholds):
+        self.thresholds = thresholds
         self.ref = Chem.SDMolSupplier(str(reference))[0]
-        self.contacts = TemplateContacts(receptor, self.ref)
+        self.contacts = TemplateContacts(
+            receptor,
+            self.ref,
+            distance=thresholds.donor_acceptor_angstrom,
+            minimum_angle=thresholds.min_angle_degrees,
+        )
         if not self.contacts.residues:
             raise ValueError("A reference hydrogen-bond set is required for the Jaccard criterion")
 
     def assess(self, pose, raw, rank):
-        fit = mcs_metrics(self.ref, pose)
+        fit = mcs_metrics(self.ref, pose, self.thresholds.mcs_timeout_s)
         extra, contacts = self.contacts.mode(raw, rank)
         if abs(extra["direction_energy"] - float(pose.GetProp("vina_energy"))) > 1e-6:
             raise ValueError("Energy mismatch")
-        ok = extra["direction_jaccard"] >= 0.3
-        fitted = fit["fitted_rmsd"] <= 2.0
-        fixed = fit["fixed_rmsd"] <= 2.0
+        ok = extra["direction_jaccard"] >= self.thresholds.residue_jaccard
+        fitted = fit["fitted_rmsd"] <= self.thresholds.rmsd_angstrom
+        fixed = fit["fixed_rmsd"] <= self.thresholds.rmsd_angstrom
         return dict(
             **fit,
             **extra,

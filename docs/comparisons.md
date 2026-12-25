@@ -1,6 +1,8 @@
-# Four complementary comparisons
+# Optional comparison designs
 
 [Study methods](methods.md) · [Reproduction](reproduction.md) · [Output dictionary](files.md)
+
+> These are separate experiments or diagnostics. No additional STK33 comparison is needed to reproduce the two primary screens. The primary archive contains no completed comparative campaign or measured hit rate.
 
 ## Questions and denominators
 

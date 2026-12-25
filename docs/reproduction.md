@@ -1,140 +1,133 @@
-# Reproducing an ALDock screen
+# Reproduce the STK33 and MAP2K4 study
 
-[Home](../README.md) · [Methods](methods.md) · [Comparison designs](comparisons.md) · [Outputs](files.md)
+[Home](../README.md) · [Installation](installation.md) · [Data dictionary](../paper/DATA_DICTIONARY.md) · [Protocol](../configs/primary.yml) · [Methods](methods.md)
 
-Commands assume the repository root is the current directory. Study JSON paths resolve relative to the file containing the study configuration. Run `aldock COMMAND --help` to see flags. Use a separate catalogue and output directory when changing a scientific setting.
+The versioned Python source, shell entry points and validated scientific configuration live in this repository. The companion archives are prepared for deposit. A public Zenodo record is pending. Obtain the files from the study authors until a persistent identifier is assigned. No credentials or private data are embedded in this repository.
 
-## 1. Check the software independently of the study
+## Choose the question
 
-The [README](../README.md) has a synthetic CPU demonstration. For the GPU runs, use Python 3.10 on Linux x86-64 with an appropriate PyTorch binary. One installation used CUDA 12.8 and PyTorch 2.8.0.
+| Question | Inputs | Check |
+| --- | --- | --- |
+| Do the paper results follow from the recorded scores? | `ALDock-data-v1.zip`, about 39 MiB | Request and pose ledgers, nomination order, seven tables, four figures |
+| Did the committee select the right molecules from each unseen pool? | Add `ALDock-pools-v1.zip`, about 2 GiB | Recompute every ordering and all 122,880 acquired positions |
+| Can the portable weights be checked without the full catalogue? | Add `ALDock-models-v1.zip`, about 190 MiB, to the analysis ZIP | Validate 150 networks, 9,805 acquired-compound predictions and 600 synthetic probes |
+| Do the saved models reproduce all acquired-compound predictions? | Authorized run archives and assignment lock | Reconstruct training membership and validation, load model weights on CPU, compare predictions and rebuild the final lock |
+| Can the campaign be repeated from the original inputs? | Licensed catalogue, matched reference files, initial panel, Vina, GNINA and training hardware | Start a new two-target campaign in a separate workspace |
+
+The first three options require no supplier access or new docking. The fourth option uses restricted study artifacts for an additional audit without retraining. A fresh campaign carries the entire sampling and training cost. The study tree was archived as [0.1.3](https://github.com/jyryu3161/al_code/commit/c51b358f25747bc4fd22d10f6cf3a21e78257dc1). Version 0.2.0 adds the portable interface and record checks. It preserves the recorded plan, including the endpoint amendment.
+
+## 1. Rebuild the paper on a CPU
+
+Use the [installation requirements](installation.md) and work from the checkout root. Copy the original archives, without extracting or renaming them, into `downloads/`. The [committed SHA-256 list](../paper/SHA256SUMS) pins the archives. The script also checks every internal file and never imports code from an archive.
 
 ```bash
-python3.10 -m venv .venv
+./install.sh --profile paper
+./reproduce.sh --data downloads/ALDock-data-v1.zip --out runs/paper
+(cd runs/paper && sha256sum -c SHA256SUMS)
+```
+
+The script recomputes per-target counts, round and phase summaries, failure categories, similarity, projection, nomination and size-stratified results. It uses the recorded 50-dimensional coordinates for independent k-means verification, checks cluster winners against the ranking ledger and confirms the selected SDF identities. The rebuilt tables are checked byte for byte. Supply a fresh or empty output folder for each invocation.
+
+| Output | Meaning |
+| --- | --- |
+| `verification.json` | Pass status, environment, source hashes, selected counts, table matches and PNG comparisons |
+| `analysis/` | Nine regenerated summaries and the alternative selection diagnostics |
+| `assignments.csv` and `priority.csv` | 60 assigned rows and 20 first-priority rows with original target and assay IDs |
+| `tables/` | Table 1 and Tables S1–S6 in the language of the manuscript |
+| `figures/` | Figures 1–4, each as PDF, SVG and PNG |
+| `SHA256SUMS` | Checksums for this result directory |
+
+The expected counts are 131,072 requests, 122,782 scored requests, 366,947 poses, 2,000 clustered products across the two lists, 59 distinct nominated products and 20 distinct purchase priorities. See the [reference run](../paper/reference.json). `--no-figures` skips rendering. `--strict-figures` requires all four PNG hashes to match. The reference host used Liberation Sans. PDF and SVG creation metadata can differ across runs.
+
+### Replay in a container
+
+The [Dockerfile](../Dockerfile) builds an analysis-only image from a pinned Linux amd64 Python base. Its build context excludes study data, credentials and run folders. Build with network access and run offline. The following command mounts the files read-only and writes results as the calling user.
+
+```bash
+docker build --platform linux/amd64 -t aldock-replay:0.2.0 .
+mkdir -p runs/container
+docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,nosuid,size=2g \
+  --user "$(id -u):$(id -g)" \
+  --mount type=bind,src="$PWD/downloads",dst=/data,readonly \
+  --mount type=bind,src="$PWD/runs/container",dst=/out \
+  aldock-replay:0.2.0 --data /data/ALDock-data-v1.zip \
+  --pools /data/ALDock-pools-v1.zip --refit-umap --strict-figures --out /out/full
+```
+
+For the small replay omit `--pools /data/ALDock-pools-v1.zip` and `--refit-umap`. The reference host used CPython 3.10.12. The container used 3.10.22. Both reproduced the ordered 60 assignments, tables, coordinates and four PNG hashes. The base image is pinned. Debian packages come from distribution repositories at build time.
+
+## 2. Recheck acquisition and structural selection
+
+```bash
+(cd downloads && sha256sum -c ../paper/SHA256SUMS)
+./reproduce.sh --data downloads/ALDock-data-v1.zip \
+  --pools downloads/ALDock-pools-v1.zip --refit-umap --strict-figures \
+  --out runs/complete-replay
+```
+
+- `--pools` verifies 117,113,340 eligible pool rows across 30 acquisitions. The archive stores the five pre-docking predictions per row and integer positions, including the tie-break order. It omits the full product ID and structure list. Each round recomputes the remaining pool, mean, population standard deviation, normalization limits, exploration weight, cutoff, selected order and all five predictions for each selected molecule. Review `acquisition_audit.csv`.
+- `--refit-umap` regenerates Morgan fingerprints and both 50-dimensional embeddings from the ranked structures. The report records coordinate equality, cluster-label equality and overlap of the representatives. A differing ordered representative set stops replay. Numerical differences in coordinates are reported separately.
+- Clustering is fit once per target in the selection procedure. Refit checks and alternative ten-cluster sensitivity analyses do not alter the purchase tier.
+
+## 3. Check the portable models
+
+The optional model archive stores one numeric NPZ file per committee member plus a JSON index of seeds, split positions, training-order digests, scalers, epochs and validation errors. The archive contains no catalogue, product IDs, molecular structures, pickled network objects or executable code. These models estimate the computational endpoint in the original campaigns. A new target requires its own training.
+
+```bash
+./install.sh --profile cpu
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -c constraints/analysis.txt '.[graph,research,dock,test]'
-python -m pip check
-python -m pytest -q -m 'not live'
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python paper/check_models.py --data downloads/ALDock-data-v1.zip \
+  --models downloads/ALDock-models-v1.zip --out runs/model-audit.json
+```
+
+The verifier checks the [model archive digest](../paper/models.sha256) and each internal entry. It reconstructs the training row order and validation split before each acquisition, checks fit-only standardization and loads only finite float32 arrays into the expected native model tensors. The 2,000 clustered structures include 39 initial requests for which there is no preceding committee. This leaves 1,961 acquired products with five stored predictions each. Four synthetic probes exercise every network, including those from cycles without a clustered product. These are numerical consistency checks on an adaptively selected subset. They do not measure prospective hit rate or generalization.
+
+## 4. Optional audit of saved study records
+
+Only use trusted archives whose redistribution and access conditions permit this analysis. These archives are maintained separately from the two analysis ZIPs. Verify their external checksums. Extract the two per-target run archives and `ALDock-inputs-and-lock-v1.zip` into a fresh `records/` directory without flattening paths. Check each internal `*.SHA256SUMS` from that directory.
+
+```bash
+./install.sh --profile cpu
+source .venv/bin/activate
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+python scripts/audit_records.py records/runs --config configs/primary.yml \
+  --sample 4096 --out runs/record-audit
+```
+
+The audit reconstructs the history available before each round, compares training tables with prior accepted rows, regenerates the validation split, checks fit-only scaling and restores each of 150 checkpoints using `weights_only=True`. With `--sample 4096` it checks all five model outputs for every acquired product, a total of 614,400 values. The CPU check allows absolute deviations up to `1e-4` with zero relative tolerance. The [recorded full audit](../paper/record-audit.json) found a maximum absolute error of 9.54 × 10⁻⁷. The default is a faster sample of 16 acquisitions per network. The audit also verifies the best mode for each successful request and regenerates 16 joint nomination files, including the poses and ordered assignments.
+
+To inspect only the first-priority tier from an existing complete lock, use the following command.
+
+```bash
+aldock prioritize records/runs/frozen_MAP2K4_STK33 runs/priority-10 --per-target 10
+```
+
+## 5. Optional new campaign from original inputs
+
+Prepare the [exact inputs](advanced.md#2-prepare-matched-structures) and verify [the binaries and hardware](installation.md). The licensing and coordinate requirements are material. In particular, the MAP2K4 model frame cannot be recovered from the ligand graph. Keep all original byte streams, including supplier row order. The original catalogue and unabridged product-indexed predictions are excluded from the analysis deposit.
+
+```bash
+./install.sh --profile cuda --engines
+source .venv-cuda/bin/activate
+cfg=configs/primary.yml
+aldock screen "$cfg" plan
+aldock screen "$cfg" check
+```
+
+Review the plan before proceeding. The original request budget is 65,536 per target. Initialization is followed by 15 acquisitions on a 20-step exploration schedule. Each step requests 4,096 products and admits up to 2,048 new training labels after initialization. Set `workers` and `graph_jobs` to local capacity. Allocate scratch space for the full graph cache, per-request pose files and 30 full prediction tables. Preserve the workspace across interruptions.
+
+```bash
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
-mkdir -p inputs tools runs
-python -m pip freeze > runs/environment.txt
+aldock screen "$cfg" prepare
+aldock screen "$cfg" run --through 0
+aldock screen "$cfg" run
+aldock screen "$cfg" audit --deep
 ```
 
-Supply compatible [Vina 1.2.7](https://github.com/ccsb-scripps/AutoDock-Vina/releases/tag/v1.2.7) and [GNINA 1.3.3](https://github.com/gnina/gnina/releases/tag/v1.3.3) executables at `tools/vina` and `tools/gnina`. Check the downloaded release and record the binary hashes before beginning. The Linux binaries used for the study had these SHA-256 digests.
+The [new-target guide](targets.md) explains each stage. A new campaign is sensitive to hardware, floating-point reductions, engine builds, library ordering and contact geometry. Small differences near a cutoff can propagate to future rounds. Exact recovery of the reported analysis is tested from the frozen observations. No claim of bitwise equality across independent GPU training and docking runs is made.
 
-| Executable | SHA-256 |
-| --- | --- |
-| Vina | `f31f774f723bba7bbe6e9d1c47577020eea9a8da16424284c043d22593570644` |
-| GNINA | `3340c1f49cd3c7c84d8699182a1c6af13c7fa2a22448d1204640446106f72172` |
+## Deposit maintainers
 
-If GNINA requires a local loader, set `gnina` to the launcher and `gnina_binary` to its real executable. Both are hashed. Set `CUDA_VISIBLE_DEVICES` before starting. `cnn_device` selects a visible GPU by local index. Each plan's `device` controls PyTorch. The study examples use one visible GPU. Repeated runs on other architectures or numerical libraries can yield different orderings near ties.
-
-## 2. Prepare matched structures
-
-| Required input under `inputs/` | Contents |
-| --- | --- |
-| `Enamine_screening_collection_202512.csv` | Licensed export. UTF-8 CSV with exactly `Catalog ID,smiles` in this order and unique supplier IDs |
-| `reference_STK33.sdf` | One 3D molecule, ligand A1AAY of [PDB 8VF6](https://www.rcsb.org/structure/8VF6), chain A |
-| `reference_MAP2K4.sdf` | One 3D molecule in the provided model frame, graph [CHEMBL4790247](https://www.ebi.ac.uk/chembl/explore/compound/CHEMBL4790247) |
-| `receptor_STK33.pdbqt`, `receptor_MAP2K4.pdbqt` | Prepared rigid receptor for each matching reference, with polar hydrogens and without the reference ligand |
-| `STK33_ref.csv` | Optional initialization panel used by the discovery configuration. The same two-column CSV schema applies |
-
-The catalogue digest for the specified export is `2ed62389ee5daf79ee98614b900dac4e085af524c97c4cde02e8c84bd2c06e82`. File order determines the representative for a repeated key. Other exports or coordinates yield different runs. The input files require access from their owners. The source repository contains no commercial catalogue or private structural models.
-
-Use authenticated chemical graphs when ligand PDB records omit bond multiplicity. Given the extracted ligand files, these commands write a 3D SDF plus an identity record. They preserve heavy-atom positions.
-
-```bash
-aldock reference inputs/STK33_ligand.pdb \
-  'CN(C)[C@@H]1CCN(C1)C(=O)c2ccc3[nH]nc(C#Cc4ccccc4c5ccccc5)c3c2' \
-  inputs/reference_STK33.sdf --name '8VF6 ligand'
-aldock reference inputs/MAP2K4_ligand.pdb \
-  'CCCS(=O)(=O)Nc1ccc(F)c(C(=O)c2n[nH]c3ncc(-c4ccc(S(=O)(=O)NC(C)=O)cc4)cc23)c1F' \
-  inputs/reference_MAP2K4.sdf --name CHEMBL4790247 --sanitize-input
-```
-
-Use the prepared receptors for an exact rerun. In the STK33 input, missing side-chain heavy atoms were restored and the unresolved segment was left unmodeled. The MAP2K4 receptor and ligand coordinates came from a predicted complex. A public chemical graph alone cannot reconstruct this coordinate frame. Check alignment and steric contacts before interpreting fitted RMSD. Test template redocking independently and report the spread across seeds.
-
-The live integration test can exercise the external engines on a short run.
-
-```bash
-export ALDOCK_VINA="$PWD/tools/vina" ALDOCK_GNINA="$PWD/tools/gnina"
-export ALDOCK_RECEPTOR="$PWD/inputs/receptor_MAP2K4.pdbqt"
-export ALDOCK_REFERENCE="$PWD/inputs/reference_MAP2K4.sdf"
-python -m pytest -q tests/test_vina_gnina.py -m live
-```
-
-## 3. Build the population and native graph cache
-
-```bash
-aldock catalogue inputs/Enamine_screening_collection_202512.csv runs/catalogue \
-  --reference STK33 inputs/reference_STK33.sdf \
-  --reference MAP2K4 inputs/reference_MAP2K4.sdf --jobs 8
-aldock graphs runs/catalogue --jobs 8 --batch-size 512
-cfg=examples/study/study.json
-aldock study "$cfg" start
-aldock audit-study "$cfg" --deep
-```
-
-Read `catalogue.json` under each target and `initial.json` in each output directory. Compare to [the population accounting](methods.md). All primary and comparative runs can share immutable structure features and graphs. They keep separate model states and observed data.
-
-## 4. Execute or resume
-
-The example executes initialization and rounds 1–15. The study file sets `stop_after` to 15. Both target plans retain `cycles: 20` so that the exploration weight follows the original schedule. Set `--workers` to the number of concurrent one-thread Vina jobs the host supports.
-
-```bash
-cfg=examples/study/study.json
-aldock study "$cfg" run --workers 16
-aldock audit-study "$cfg" --deep > runs/discovery_audit.json
-```
-
-For a staged execution, the following is equivalent in scientific inputs. The initial queue already exists after `start`.
-
-```bash
-cfg=examples/study/study.json
-aldock study "$cfg" dock --cycle 0 --workers 16
-aldock study "$cfg" score --cycle 0
-aldock study "$cfg" check --cycle 0
-aldock study "$cfg" run --cycle 1 --through 1 --workers 16
-aldock audit-study "$cfg" --deep
-aldock study "$cfg" run --cycle 2 --workers 16
-```
-
-* The optional study key `stop_after` fixes the last round for execution, auditing and nominations. ALDock records it in `observation_window.json`. Omitting the key uses the entire plan. The command-line option `--through` can pause an individual run earlier. It cannot extend a fixed endpoint. A resumed study uses the same settings.
-* A single `score --cycle N --partial` process may score completed immutable blocks while Vina is still running. It leaves the round open. Run full `score` and `check` after every docking job has returned.
-* `select --cycle N` requires complete observations through N−1. It trains and ranks the entire remaining eligible pool. Use `dock`, `score` and `check` on N in that order. `run --cycle N` resumes at the start of N, validating completed work.
-* Use one writer per stage per run. `--names STK33` and `--names MAP2K4` can isolate runs. After both finish, use `aldock study "$cfg" finalize` **without** a names filter to produce the joint assignment lock.
-* A hash mismatch signals changed inputs or damaged output. Preserve the original artifacts for diagnosis. Rebuild altered scientific settings in a new directory. Never edit a queue to fill a failed request.
-* The discovery, policy and model experiments have different training data. [Run the comparisons](comparisons.md) from the same starting configuration.
-
-## 5. Reconcile experimental returns
-
-```bash
-locked=runs/discovery/frozen_MAP2K4_STK33
-aldock assays "$locked" runs/forms
-aldock assays "$locked" runs/assays --screen inputs/returned_screen.csv
-aldock assays "$locked" runs/assays \
-  --response inputs/returned_response.csv --kd inputs/returned_kd.csv
-```
-
-The first command writes empty forms only after verifying the combined list. All 60 target–compound assignments enter the primary screen. The latter commands require real, traceable measurements. Keep original report IDs, units, dose levels and censored values. See the [data dictionary](files.md). The software sends no orders and performs no external upload.
-
-
-## Distributing the Vina queue
-
-A coordinator prepares the complete queue with `start` (initial round) or `select --cycle N` (subsequent rounds). With a shared POSIX filesystem that supports file locks, each worker node can then process a disjoint partition. All workers must use the same input files, program builds, environment and output directory.
-
-```bash
-# Example for cycle 1, one command per worker node.
-aldock study "$cfg" dock --cycle 1 --shard 0 3 --workers 16
-aldock study "$cfg" dock --cycle 1 --shard 1 3 --workers 16
-aldock study "$cfg" dock --cycle 1 --shard 2 3 --workers 16
-# On one coordinator after all partitions have closed.
-aldock study "$cfg" score --cycle 1
-aldock study "$cfg" check --cycle 1
-```
-
-For `--shard i k`, positions `i, i+k, i+2k, ...` of each original queue belong to one partition. Both numbers are integers with `0 <= i < k`. A restart checks hashes of completed poses before doing any additional work. Existing records do not shift the indices. Use each partition once and keep the same partition count until those workers exit. Do not run the unpartitioned `dock` or `run` action against that round concurrently.
-
-Partitioning leaves the design, seed, acquisition budget, ligand ordering, rescoring packets and final rankings unchanged. Only the coordinator runs GNINA, checks the full ledger and selects the next batch. An unfinished partition prevents that round from contributing labels to training. Record separate wall times for distributed runs.
+[export_paper.py](../scripts/export_paper.py) builds the analysis archive from the checksummed manuscript data package. [export_pools.py](../scripts/export_pools.py) reads verified source prediction tables and exports the restricted-field pool matrices. [export_models.py](../scripts/export_models.py) creates the numeric committee archive from verified local checkpoints. Use each script's `--help` to see its required paths. Keep the original manifests and version a new data release if archive contents change. A source-code archive alone cannot substitute for a data deposit.

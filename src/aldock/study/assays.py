@@ -276,6 +276,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("frozen", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument(
+        "--priority-per-target",
+        type=int,
+        help="Restrict the verified list to the first N representatives within each target",
+    )
     p.add_argument("--screen", type=Path)
     p.add_argument("--response", type=Path)
     p.add_argument("--kd", type=Path)
@@ -283,6 +288,13 @@ def main(argv=None):
     if bool(args.response) != bool(args.kd):
         p.error("Supply the signal table and Kd reports together")
     fixed = frozen(args.frozen)
+    tier = {}
+    if args.priority_per_target is not None:
+        from aldock.study.prioritize import annotate
+
+        ordered = annotate(fixed, args.priority_per_target)
+        fixed = ordered.loc[ordered.purchase_priority].copy()
+        tier = dict(priority_per_target=args.priority_per_target, assignments=len(fixed))
     if args.screen is None and args.response is None:
         forms(fixed, args.output)
         return
@@ -300,6 +312,7 @@ def main(argv=None):
         lock_design(
             args.output / f"{name}.json",
             dict(
+                **tier,
                 input_sha256=digest,
                 order_sha256=fixed.order_sha256.iloc[0],
                 output_sha256=file_hash(args.output / f"{name}.csv"),

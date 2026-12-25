@@ -10,6 +10,7 @@ import pandas as pd
 
 from aldock.study.design import atomic_table
 from aldock.study.dock_batch import file_hash, lock_design
+from aldock.study.parameters import settings
 from aldock.study.template import Gate
 
 
@@ -103,7 +104,7 @@ def pick(d, cycle, plan):
 
 def evaluate(root, cycle, ref, receptor, plan):
     report = mode_check(root, cycle)
-    inspect = Gate(receptor, ref)
+    inspect = Gate(receptor, ref, settings(plan).thresholds)
     d = observations(root, cycle)
     if not d.cycle.eq(cycle).all() or len(d) != (2 * plan.batch if cycle else plan.initial):
         raise ValueError("Incorrect query count or round")
@@ -132,7 +133,7 @@ def evaluate(root, cycle, ref, receptor, plan):
         timeouts=int(details.mcs_status.eq("timeout").sum()),
         added=int(data.in_training.sum()),
         poses_with_hbond_match=int(details.direction_ok.sum()),
-        fit_within_2A=int(details.fitted_ok.sum()),
+        fit_within_2A=int(details.fitted_rmsd.le(2.0).sum()),
         no_template_filter=not plan.template,
         queue_sha256=file_hash(root / f"queue_{cycle:02d}.parquet"),
     )

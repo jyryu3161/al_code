@@ -28,3 +28,24 @@ data/
 *.csv
 !examples/*.csv
 !tests/fixtures/*.csv
+# Local engines, diagnostic output, study data and Zenodo downloads
+tools/
+reports/
+downloads/
+artifacts/
+*.zip
+*.tar*
+*.pkl
+*.gz
+*.whl
+*.lock.tmp
+*.prof
+*.sqlite3
+*.fasta
+*.cif
+*.mol2
+
+# User-generated study projects
+results/
+records/
+my-screen/

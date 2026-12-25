@@ -256,3 +256,111 @@ def test_screen_from_raw_to_assay_lock(tmp_path, monkeypatch, limited):
     (root / "queue_00.parquet").write_bytes(original + b"!")
     with pytest.raises(ValueError, match="Initialization changed"):
         audit.inspect(study, "A", deep=True)
+
+
+def test_yaml_from_preflight_to_rebuilt_frozen_tier(tmp_path, monkeypatch):
+    from aldock.study.parameters import Diversity, Network, Settings, Thresholds
+    from aldock.study.protocol import (
+        Design,
+        Engines,
+        Execution,
+        Protocol,
+        Target,
+        dump_protocol,
+    )
+    from aldock.study.screen import Screen
+    from scripts.audit_records import audit as audit_records
+
+    settings(tmp_path)
+    for command in ("mock-vina", "mock-gnina"):
+        (tmp_path / command).write_text("#!/bin/sh\necho synthetic-version\n")
+    monkeypatch.setattr(dock_batch, "sample_poses", mock_sampling)
+    monkeypatch.setattr(score_batch, "score_poses", mock_scoring)
+    monkeypatch.setattr(workflow, "execute", serial)
+    protocol = Protocol(
+        format_version=1,
+        library="source.csv",
+        workspace="scratch",
+        targets={"NEW": Target(reference="ref.sdf", receptor="rec.pdbqt")},
+        engines=Engines(vina="mock-vina", gnina="mock-gnina"),
+        design=Design(
+            initial=12,
+            training_cap=2,
+            members=2,
+            acquisitions=2,
+            schedule_cycles=3,
+            top=12,
+            clusters=3,
+            priority_per_target=2,
+        ),
+        execution=Execution(graph_jobs=1, graph_batch_size=8),
+        parameters=Settings(
+            similarity_min=0.05,
+            exploration_start=0.75,
+            exploration_end=0.05,
+            network=Network(
+                hidden_size=32, epochs=3, warmup_epochs=1, batch_size=5, dropout=0.1, depth=2
+            ),
+            diversity=Diversity(dimensions=3, neighbors=4),
+            thresholds=Thresholds(residue_jaccard=0.5),
+        ),
+    )
+    cfg = tmp_path / "screen.yml"
+    cfg.write_text(dump_protocol(protocol))
+    screen = Screen(cfg)
+    result = screen.execute("check")
+    assert (
+        result["inputs"]["library_rows"] == 32 and result["engines"]["vina"] == "synthetic-version"
+    )
+    assert not screen.workspace.exists()
+    screen.execute("prepare")
+    assert not screen.runs.exists()
+    screen.execute("start")
+    assert not (screen.runs / "NEW/poses_00").exists()
+    screen.execute("run", through=0)
+    zero = screen.runs / "NEW/scores_00/audit.json"
+    first = zero.stat().st_mtime_ns
+    assert not (screen.runs / "NEW/queue_01.parquet").exists()
+    # Changing a pure concurrency setting is allowed on restart.
+    cfg.write_text(cfg.read_text().replace("workers: 4", "workers: 1"))
+    screen = Screen(cfg)
+    summary = screen.execute("run")
+    assert summary["assignments"] == 3 and summary["priority_products"] == 2
+    assert zero.stat().st_mtime_ns == first
+    assert screen.execute("audit", deep=True)["NEW"]["finished"]
+    assert screen.execute("report") == summary
+    assert screen.execute("finalize") == summary
+    assert json.loads((screen.runs / "NEW/selection_02/record.json").read_text())[
+        "alpha"
+    ] == pytest.approx(0.40)
+    assert (
+        pd.read_csv(screen.workspace / "priority_2/priority.csv", dtype={"CID": str})
+        .CID.str.len()
+        .eq(6)
+        .all()
+    )
+    again = audit_records(screen.runs, protocol, tmp_path / "rebuilt", 4)
+    assert again["order_sha256"] == summary["order_sha256"]
+    assert sum(r["checked_predictions"] for r in again["targets"]["NEW"]["rounds"]) == 16
+    cfg.write_text(cfg.read_text().replace("priority_per_target: 2", "priority_per_target: 1"))
+    assert Screen(cfg).execute("report")["priority_products"] == 1
+    cfg.write_text(dump_protocol(protocol).replace("hidden_size: 32", "hidden_size: 64"))
+    with pytest.raises(ValueError, match="mismatch"):
+        Screen(cfg).execute("prepare")
+    with pytest.raises(ValueError, match="Changed plan"):
+        Screen(cfg).execute("report")
+    form = screen.workspace / "priority_2/forms/priority_screen.csv"
+    # Reconcile exactly the chosen tier. Missing reserves must never become negative results.
+    returned = tmp_path / "returned.csv"
+    assay = pd.read_csv(form, dtype={"CID": str})
+    assay.assign(percent_control=[20, 80], report_id="synthetic").to_csv(returned, index=False)
+    command = ["assays", str(screen.frozen), str(tmp_path / "returned"), "--screen", str(returned)]
+    with pytest.raises(SystemExit):
+        main(command)
+    main([*command, "--priority-per-target", "2"])
+    assert len(pd.read_csv(tmp_path / "returned/screen.csv")) == 2
+    assert json.loads((tmp_path / "returned/screen.json").read_text())["assignments"] == 2
+    form.write_text("user edits")
+    with pytest.raises(ValueError, match="already exist"):
+        screen.execute("report")
+    assert form.read_text() == "user edits"

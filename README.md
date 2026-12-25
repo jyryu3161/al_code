@@ -1,61 +1,96 @@
 # ALDock
 
-ALDock selects molecules for docking, trains an ensemble of **five Chemprop D-MPNNs** on completed queries, and scores the entire remaining library before selecting the next batch. AutoDock Vina generates poses. GNINA evaluates each pose at fixed coordinates. The molecular label is the **maximum CNNaffinity**, with larger values preferred.
+[![Reproducibility](https://github.com/jyryu3161/al_code/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jyryu3161/al_code/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/code-MIT-276749)](LICENSE)
+[![Python 3.10](https://img.shields.io/badge/tested%20Python-3.10-386b97)](docs/installation.md)
 
-[한국어 안내](README.ko.md) · [Study instructions](docs/reproduction.md) · [Methods](docs/methods.md) · [Comparisons](docs/comparisons.md) · [Audit trail](docs/files.md)
+**Pool-based active learning for molecular docking.** ALDock learns from completed queries, scores the remaining library with a committee of Chemprop directed message passing networks and selects the next batch. AutoDock Vina generates poses. GNINA scores each pose at fixed coordinates. A template check controls which observations enter training and nomination.
 
-## Try the D-MPNN on CPU
+[한국어](README.ko.md) · [Install](docs/installation.md) · [Reproduce the study](docs/reproduction.md) · [Screen another target](docs/targets.md) · [Methods](docs/methods.md) · [Output files](docs/files.md)
 
-The demonstration creates 80 synthetic structures and artificial response values. It needs no commercial catalogue, receptor, or docking software. Its output is for software testing only. The tested environment uses Python 3.10 on Linux x86-64.
+| Goal | Start here | Resources |
+| --- | --- | --- |
+| Test the platform | `aldock demo runs/demo-cpu` | CPU and synthetic scores |
+| Reproduce the paper | `./reproduce.sh` | CPU and [companion archives](docs/reproduction.md) |
+| Screen a new target | `aldock init my-screen --target TARGET_X` | Own inputs and docking programs |
+| Inspect the two-target design | `aldock screen configs/primary.yml plan` | No study inputs or engines |
+
+## Quick start
+
+Use a Linux x86-64 shell with [uv](https://docs.astral.sh/uv/) or CPython 3.10 and its `venv` module. The installer creates an isolated environment and leaves the study data to the researcher.
 
 ```bash
-python3.10 -m venv .venv
+git clone https://github.com/jyryu3161/al_code.git
+cd al_code
+./install.sh --profile cpu
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install 'torch==2.8.0' --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -c constraints/analysis.txt '.[graph,research,dock,test]'
-aldock demo runs/demonstration
-python -m pytest -q -m 'not live'
+aldock demo runs/demo-cpu
+aldock screen configs/primary.yml plan
 ```
 
-For a GPU installation select a matching [PyTorch build](https://pytorch.org/get-started/locally/) before installing the project. The full study additionally uses [AutoDock Vina 1.2.7](https://github.com/ccsb-scripps/AutoDock-Vina/releases/tag/v1.2.7) and [GNINA 1.3.3](https://github.com/gnina/gnina/releases/tag/v1.3.3). The example study configuration expects CUDA.
+The demo fits five networks on synthetic scores. It checks two acquisition rounds and writes 12 distinct selections. Run `./scripts/ci.sh` for the offline test suite, including a complete synthetic screen with simulated external programs. A [small integration example](docs/installation.md#test-the-actual-executables) also exercises both real binaries on an artificial site.
 
-## Run a screen
+## Reproduce STK33 and MAP2K4
 
-The principal command is `aldock study`. It uses the study configuration in [examples/study](examples/study) and the native Chemprop 1.6.1 directed-message-passing network. The library, receptor files, reference molecules and external executables are supplied by the researcher. [Prepare the inputs and build the graph cache](docs/reproduction.md) before running these commands.
+Place the companion `ALDock-data-v1.zip` in `downloads/`. The [data dictionary](paper/DATA_DICTIONARY.md) lists the contents and the [manifest](paper/SHA256SUMS) identifies the exact archives. The dataset is prepared for Zenodo. A public DOI is pending.
 
 ```bash
-aldock study examples/study/study.json start
-aldock study examples/study/study.json run --workers 16
-aldock audit-study examples/study/study.json --deep
+./install.sh --profile paper
+./reproduce.sh --out runs/paper
 ```
 
-Both target examples start with 4,096 requests. Each of 15 acquisition rounds requests 4,096 additional molecules and accepts up to 2,048 new training labels. Each target has 65,536 requests, or **131,072 requests** across the two targets. The example sets `stop_after` to 15 and retains the original weight schedule. Exploration starts at 0.8 and decreases by about 0.0316 per round. Failed docking attempts consume budget. Completed jobs can be resumed. A complete run retains all requested IDs, pose files, per-pose scores, validation decisions, model states and per-compound predictions.
+The analysis checks **131,072 requests and 366,947 poses**, reconstructs the nominations and priority list, and regenerates seven tables and four figures. The paper profile requires no GPU, docking software, model training or supplier catalogue. To replay all 30 acquisition decisions from 117,113,340 pool predictions and refit both embeddings, add the second archive.
 
-After all rounds, rank template-passing supplier molecules within each target. Use **maximum GNINA CNNaffinity alone** to order the molecules. Cluster the first 1,000 including boundary ties. Choose the highest-scoring member of each cluster, breaking ties by supplier ID, for 30 experimental assignments per target. Retain the average of Vina and GNINA ranks only as a comparison. Past screening and assay outcomes never enter eligibility or selection.
+```bash
+./reproduce.sh --pools downloads/ALDock-pools-v1.zip --refit-umap --out runs/full-replay
+```
 
-## Components
+Read `verification.json` in the chosen output directory. The [offline Docker workflow](docs/reproduction.md#replay-in-a-container) performs the same analysis. A third archive, `ALDock-models-v1.zip`, supports [CPU verification of all 150 networks](docs/reproduction.md#3-check-the-portable-models) against synthetic probes and the available acquired structures. A fresh screen from the original licensed inputs is a separate procedure.
 
-| Command | Use |
+| Target | Requests | Scored | Eligible for ranking | Cluster representatives | First priority |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| STK33 | 65,536 | 60,743 | 17,438 | 30 | 10 |
+| MAP2K4 | 65,536 | 62,039 | 10,622 | 30 | 10 |
+
+Each target contributes its own ranked list. ALDock clusters the first 1,000 eligible products including boundary ties, chooses the member with the highest **GNINA CNNaffinity** across poses in each cluster, then orders the 30 representatives by that same score. Supplier ID breaks ties. The first ten retain their original cluster and assay IDs. The 60 assignments correspond to 59 products. The 20 first-priority products are distinct.
+
+**Interpretation.** These are computational nominations. Diversity selection can trade some predicted affinity for broader chemical coverage. The [selection analysis](docs/methods.md#purchase-priority-and-hit-rate) quantifies the overlap with the score-only list. Experimental hit rates remain unknown.
+
+## Run a new screen
+
+```bash
+aldock init my-screen --target TARGET_X
+aldock screen my-screen/screen.yml plan
+```
+
+Edit the generated YAML, supply a library CSV, rigid receptor PDBQT and a single 3D reference SDF in the receptor frame. The default pilot requests 320 compounds. Run `check --inputs-only` before installing the external programs. Follow the [target guide](docs/targets.md) for the full preflight, execution, restart and reporting commands.
+
+```mermaid
+flowchart LR
+  A[Library and reference] --> B[Initial sample]
+  B --> C[Vina poses]
+  C --> D[GNINA scores and template checks]
+  D --> E[Fit committee]
+  E --> F[Rank unseen pool]
+  F -->|Next batch| C
+  D -->|At endpoint| G[Rank eligible products]
+  G --> H[Cluster representatives]
+  H --> I[Purchase priorities]
+```
+
+The [pilot YAML](configs/target.yml) and [two-target protocol](configs/primary.yml) use the same [validated schema](configs/screen.schema.json). Configure acquisition budgets, exploration weights, model architecture, validation, reference and contact thresholds, docking parameters, clustering, seeds and compute resources. Immutable records guard against changes across restarts.
+
+## Repository guide
+
+| Location | Purpose |
 | --- | --- |
-| `aldock catalogue` | Validate supplier structures, merge connectivity duplicates in file order and compute reference similarities |
-| `aldock graphs` | Cache native Chemprop features and compare each restored tensor with its source |
-| `aldock study` | Run docking, rescoring, template assessment, ensemble prediction and nomination |
-| `aldock audit-study` | Reconstruct rankings and check queue and score integrity |
-| `aldock cohort`, `benchmark`, `evaluate` | Compare D-MPNN, MC dropout MLP, random forest, XGBoost and ridge on shared folds |
-| `aldock contrasts`, `share-initial`, `outcomes` | Configure matched prospective arms, share verified initial observations and analyze completed runs |
-| `aldock assays` | Verify the assignment lock, prepare blank forms and validate returned measurements |
-| `aldock ablate` | Compare three policies, uniform random selection and heavy-atom count on a fixed cohort |
-| `aldock replay` | Use a fully labelled finite pool to isolate policy effects |
+| [src/aldock/study](src/aldock/study) | Production screening, scoring, D-MPNN models, selection, audits and assay locks |
+| [paper](paper) | Independent CPU analysis, selection checks, publication tables and plots |
+| [scripts](scripts) | External binary installation, synthetic inputs, record checks and deposit exporters |
+| [Advanced execution](docs/advanced.md) | Original JSON interface, queue sharding, reference preparation and assay reconciliation |
+| [Optional diagnostics](docs/comparisons.md) | Separate benchmark, finite-cohort and comparison designs |
+| [Tests](tests) · [Contributing](CONTRIBUTING.md) | Validation of the ranking, training, restart and integrity contracts |
 
-The YAML examples for `aldock run`, `check` and `verify` exercise the separate fingerprint baselines. The experiment configuration is JSON. The `rank` helper orders a separate eligible pose table by maximum CNNaffinity and exports diagnostic ranks. Study nominations require completed rounds.
+## Citation and licensing
 
-## Scientific scope
-
-CNNaffinity is a computed ranking signal. It cannot establish experimental binding or biological activity. Reference-guided selection depends on the reference geometry and hydrogen-bond definition. A fitted common-substructure RMSD measures similarity after rigid alignment. An additional unaligned RMSD records agreement in the receptor frame.
-
-The choice of combining Vina pose sampling with GNINA scoring follows a [virtual-screening benchmark](https://doi.org/10.1021/acs.jcim.5c00380) and the [authors' pose ranking code](https://github.com/lan-codes/Benchmark_VS/blob/8d3b1581ead68c4d4d8cf4aa495f1304fc72bdab/utils/analysis_utils.py#L47-L71). The active-learning design, target structures and search settings here have their own validation requirements. See [Methods](docs/methods.md) for the scope of this comparison.
-
-## Availability
-
-The [MIT licence](LICENSE) covers original project code. Each external program, model and database retains its own terms. The repository excludes commercial catalogues, private target files, machine-specific wrappers, trained weights and experimental results. See [Reproduction](docs/reproduction.md) for file formats and source identifiers.
+Cite [this software version](CITATION.cff) and identify the exact data release you use. See [methods and upstream references](docs/methods.md) and [changes since the archived study code](CHANGELOG.md). The [MIT license](LICENSE) covers the original code. The plotting helper has a [separate MIT notice](paper/LICENSE_ng_plot_kit.txt). External software, models and database records remain subject to their respective terms. This repository contains no commercial catalogue, private receptor files, campaign weights or measured assay data.

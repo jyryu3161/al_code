@@ -1,4 +1,4 @@
-"""Fixed-rank truncation and one Enamine representative per structural cluster."""
+"""Fixed-rank truncation and one catalogue representative per structural cluster."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from aldock.study.consensus import (
     rank_pool,
 )
 from aldock.study.dock_batch import file_hash, lock_design
+from aldock.study.parameters import DEFAULT, settings
 from aldock.study.quality import chemistry, identity_match
 from aldock.vina_gnina import atomic_write, molecules_from_sdf, sdf_bytes
 
@@ -47,7 +48,7 @@ def ranked(d, n):
     return cutoff(rank_pool(d), n)
 
 
-def cluster(d, k):
+def cluster(d, k, params=DEFAULT.diversity):
     """Embed binary Morgan fingerprints for clustering, not for the surrogate."""
     from umap import UMAP
 
@@ -64,25 +65,30 @@ def cluster(d, k):
             f"Isolated Jaccard fingerprints would have no UMAP coordinates: {isolated}"
         )
     model = UMAP(
-        n_components=50,
-        n_neighbors=min(len(d) - 1, 15),
-        min_dist=0.1,
+        n_components=params.dimensions,
+        n_neighbors=min(len(d) - 1, params.neighbors),
+        min_dist=params.min_dist,
         metric="jaccard",
-        init="spectral" if len(d) > 51 else "random",
-        random_state=42,
+        init="spectral" if len(d) > params.dimensions + 1 else "random",
+        random_state=params.seed,
         n_jobs=1,
     )
     z = model.fit_transform(bits.astype(bool))
-    if z.shape != (len(d), 50) or not np.isfinite(z).all():
+    if z.shape != (len(d), params.dimensions) or not np.isfinite(z).all():
         raise ValueError("Embedding failed")
-    km = KMeans(n_clusters=k, n_init=20, max_iter=500, random_state=42)
+    km = KMeans(
+        n_clusters=k,
+        n_init=params.kmeans_restarts,
+        max_iter=params.kmeans_iterations,
+        random_state=params.seed,
+    )
     labels = km.fit_predict(z)
     if len(np.unique(labels)) != k:
         raise ValueError("A requested cluster is empty")
     data = d.copy()
     data["cluster"] = labels
     data["cluster_size"] = data.groupby("cluster").CID.transform("size")
-    emb = pd.DataFrame(z, columns=[f"umap_{i:02d}" for i in range(50)])
+    emb = pd.DataFrame(z, columns=[f"umap_{i:02d}" for i in range(params.dimensions)])
     emb.insert(0, "CID", d.CID.to_numpy())
     return data, emb
 
@@ -118,7 +124,7 @@ def representatives(root, plan):
     out.mkdir(exist_ok=True)
     pool = rank_pool(observations)
     top = cutoff(pool, plan.top)
-    table, embedding = cluster(top, plan.clusters)
+    table, embedding = cluster(top, plan.clusters, settings(plan).diversity)
     reps = choose_clusters(table, plan.clusters)
     diversity = compare_clusters(pool, reps)
     reps["target"] = target

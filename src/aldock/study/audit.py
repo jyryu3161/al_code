@@ -12,6 +12,7 @@ import pandas as pd
 from aldock.study.checks import ledger, mode_check, pick
 from aldock.study.design import read_plan
 from aldock.study.dock_batch import file_hash
+from aldock.study.parameters import settings
 from aldock.study.workflow import Study
 
 
@@ -48,7 +49,7 @@ def verify_attempts(root, cycle, queue, *, deep=False):
     return dict(attempted=sum(summary.values()), docked=summary.get("docked", 0), statuses=summary)
 
 
-def verify_queue(d, ref):
+def verify_queue(d, ref, threshold=None):
     from aldock.study.screen_library import MIN_SIM, describe, reference
 
     fp = reference(ref)
@@ -60,7 +61,7 @@ def verify_queue(d, ref):
             or row[6] != item.fp
             or row[7] != item.similarity
             or row[-1]
-            or row[7] < MIN_SIM
+            or row[7] < (MIN_SIM if threshold is None else threshold)
         ):
             raise ValueError("Incorrect structural eligibility or fingerprint")
 
@@ -69,6 +70,7 @@ def inspect(study, name, *, deep=False):
     study.verify(name)
     root = study.runs / name
     plan = read_plan(root)
+    params = settings(plan)
     target = study.inputs[name][-1].name
     rounds = []
     completed = -1
@@ -93,7 +95,7 @@ def inspect(study, name, *, deep=False):
         ):
             raise ValueError("Invalid query ledger")
         if deep:
-            verify_queue(frame, study.inputs[name][1])
+            verify_queue(frame, study.inputs[name][1], params.similarity_min)
         if cycle:
             from aldock.study.campaign import verify_selection
 
@@ -111,7 +113,9 @@ def inspect(study, name, *, deep=False):
                 raise ValueError("Invalid training subset")
             valid = e[e.status == "scored"]
             if not np.array_equal(
-                valid.passes, valid.fitted_rmsd.le(2) & valid.direction_jaccard.ge(0.30)
+                valid.passes,
+                valid.fitted_rmsd.le(params.thresholds.rmsd_angstrom)
+                & valid.direction_jaccard.ge(params.thresholds.residue_jaccard),
             ):
                 raise ValueError("Incorrect template rule")
             if file_hash(audit.parent / "evaluated.parquet") != recorded["evaluated_sha256"]:

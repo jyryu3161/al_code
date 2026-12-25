@@ -1,0 +1,25 @@
+{
+  "protocol": "configs/primary.yml",
+  "execution": "cpu",
+  "absolute_tolerance": 0.0001,
+  "relative_tolerance": 0,
+  "targets": {
+    "STK33": {
+      "rounds": 15,
+      "checkpoints": 75,
+      "predictions_checked": 307200,
+      "maximum_absolute_error": 9.5367431640625e-07
+    },
+    "MAP2K4": {
+      "rounds": 15,
+      "checkpoints": 75,
+      "predictions_checked": 307200,
+      "maximum_absolute_error": 9.5367431640625e-07
+    }
+  },
+  "order_sha256": "fe1f1f558dfbd1c2b8eb0df7c89f88155c68a36a9445f04df6ff24f9c7952945",
+  "priority_products": 20,
+  "fits_repeated": false,
+  "docking_repeated": false,
+  "status": "passed"
+}

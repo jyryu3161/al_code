@@ -2,7 +2,7 @@
 
 [Reproduction](reproduction.md) · [Comparison designs](comparisons.md) · [Files and checks](files.md)
 
-This document describes `aldock study` and the JSON configurations in `examples/study`. All scores in the active-learning loop are computational. The experimental panel is fixed before historical activities can be reconciled.
+This document describes the [primary protocol](../configs/primary.yml). The YAML driver and the original JSON interface use the same study engine. All scores in the active-learning loop are computational. The experimental panel is fixed before historical activities can be reconciled.
 
 ## Population
 
@@ -30,7 +30,7 @@ A reference ligand plays two structural roles. Its heavy-atom center of mass loc
 | STK33 | 298 | 65 | 233 | 3,798 | 4,096 |
 | MAP2K4 | 0 | 0 | 0 | 4,096 | 4,096 |
 
-For STK33 the supplied panel has 394 records, 340 distinct keys and 300 keys meeting the similarity cutoff. The element rule leaves 298. Replace overlapping keys by their supplier records. Draw the remaining slots uniformly without replacement from eligible non-panel keys. Freshly dock the entire initialization. External-only structures can inform the model. A final assignment must map to an eligible Enamine record. Policy and model comparison runs on STK33 use uniform initial samples without this additional panel.
+For STK33 the supplied panel has 394 records, 340 distinct keys and 300 keys meeting the similarity cutoff. The element rule leaves 298. Replace overlapping keys by their supplier records. Draw the remaining slots uniformly without replacement from eligible non-panel keys. Freshly dock the entire initialization. External-only structures can inform the model. A final assignment must map to an eligible Enamine record. The separate comparison templates specify uniform initial samples without the panel.
 
 ## Pose generation and scoring
 
@@ -67,7 +67,7 @@ A(t) = (1 − α(t)) × N(μ) + α(t) × N(σ)
 
 Sort in decreasing A and break ties by ascending ID as a string. This maximizes a computed affinity. When the endpoint is Vina energy, lower energies have higher utility. The exploration contribution always favors larger spread. Ensemble spread measures model disagreement. It has no guaranteed coverage as a predictive interval.
 
-After reviewing interim results, the investigators shortened the primary campaigns to 15 acquisition rounds and retained the original weight schedule (H = 15, T = 20). Exploration starts at 0.8 and decreases by approximately 0.0316 per round. The independent STK33 comparisons use H = T = 15 and a decrease of approximately 0.0429 in the dynamic arms. Each acquisition requests 4,096 compounds. Train only on data available before a round. Every query carries its pre-docking prediction. The program checks full-pool coverage, recomputes the utility from ensemble outputs and independently lexicographically sorts all rows before docking. Both targets together have a budget of 131,072 requests including initialization.
+After reviewing interim results, the investigators shortened the primary campaigns to 15 acquisition rounds and retained the original weight schedule (H = 15, T = 20). Exploration starts at 0.8 and decreases by approximately 0.0316 per round. The separate STK33 comparison templates specify H = T = 15. They do not contribute to the reported primary screens. Each acquisition requests 4,096 compounds. Train only on data available before a round. Every query carries its pre-docking prediction. The program checks full-pool coverage, recomputes the utility from ensemble outputs and independently lexicographically sorts all rows before docking. Both targets together have a budget of 131,072 requests including initialization.
 
 ## Experimental nomination by maximum CNNaffinity
 
@@ -84,3 +84,33 @@ Compute 2,048-bit radius-2 Morgan fingerprints for this subset. Use Jaccard UMAP
 For a separate comparison in `all_ranks.csv`, average the midranks of minimum Vina energy (ascending) and maximum CNNaffinity (descending) with equal weights. These two optima can occur in different poses. Retain both the minimum energy and the energy at the chosen pose. The comparison ranks are excluded from cluster inputs, experimental assignments and SDF properties.
 
 Freeze **30 experimental assignments per target** together. The number of distinct compounds can be smaller than 60 when the two targets share a representative. Candidate identities and poses are immutable before assay reconciliation. Selecting a molecule for experimental testing does not establish a hit.
+
+## Purchase priority and hit rate
+
+Sort the 30 representatives by maximum CNNaffinity and then ascending supplier ID. Preserve their original cluster labels and assay IDs. The first ten form the initial purchase tier. The other twenty remain reserves. This is a budget decision made after nomination. It does not change the 30-cluster assignment.
+
+| Within-target comparison of ten products | STK33 | MAP2K4 |
+| --- | ---: | ---: |
+| Shared by priority and unclustered top ten | 7 | 9 |
+| Original clusters covered by the unclustered top ten | 7 | 9 |
+| Original clusters covered by the priority ten | 10 | 10 |
+| Mean maximum CNNaffinity, unclustered top ten | 8.4305 | 8.2945 |
+| Mean maximum CNNaffinity, priority ten | 8.4144 | 8.2892 |
+| Median pairwise Tanimoto, unclustered top ten | 0.1701 | 0.1328 |
+| Median pairwise Tanimoto, priority ten | 0.1533 | 0.1304 |
+
+The score-only rule concentrates more assignments in highly ranked clusters. This could improve the experimental hit fraction if the score enriches true binders within those series. It could also concentrate shared scoring errors. Cluster coverage is one measure of structural spread. It does not guarantee independent mechanisms, equal novelty or higher hit rates. Ten-cluster refits are post hoc sensitivity analyses only. See `analysis/selection/` and Table S6 after [replay](reproduction.md).
+
+Report actual responses over the tested assignments within each target. Count unmeasured reserves separately. Measurements of the priority set alone do not identify the hit rate of the alternative selection. If both strategies are evaluated, preserve the overlap and use consistent assay definitions, with uncertainty appropriate to the shared products and small denominators.
+
+## Limits of inference
+
+- Initial draws and adaptively chosen batches differ in composition. The initial STK33 panel contributes external structures to training. Separate those from uniform catalogue draws when reporting yields.
+- The automatic split is used to select checkpoints. Repeated adaptive evaluation and related structures preclude interpreting this split as an independent prospective test. A scaffold option is available for new campaigns.
+- The pose and template filters depend on chemical preparation and reference quality. The study records small or underdetermined alignments and both fixed-frame and fitted RMSD. A fitted value can be small after a large rigid displacement.
+- The observation window was shortened after interim review. The original weighting horizon is retained. Comparisons of observed phases are descriptive and cannot establish a causal gain over a matched random policy.
+- The first-priority tier is a decision aid. No measured binding, selectivity, hit expansion or efficacy claim follows from these computational scores.
+
+## Software and precedent
+
+The choice of Vina pose sampling with GNINA scoring is informed by a [virtual-screening benchmark](https://doi.org/10.1021/acs.jcim.5c00380) and its [pose-ranking implementation](https://github.com/lan-codes/Benchmark_VS/blob/8d3b1581ead68c4d4d8cf4aa495f1304fc72bdab/utils/analysis_utils.py#L47-L71). ALDock has its own active-learning policy and template checks. Please acknowledge the software used in your run, including [Vina](https://github.com/forlilab/AutoDock-Vina), [GNINA](https://github.com/gnina/gnina), [Chemprop](https://github.com/chemprop/chemprop), [RDKit](https://www.rdkit.org/), [Meeko](https://github.com/forlilab/Meeko), [UMAP](https://github.com/lmcinnes/umap) and [scikit-learn](https://scikit-learn.org/).

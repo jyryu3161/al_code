@@ -15,6 +15,9 @@ from .ranking import rank_table
 from .run import provenance, run
 
 STUDY_COMMANDS = {
+    "init": ("screen", "Create a new single-target YAML project"),
+    "screen": ("screen", "Plan, check, prepare, run or audit a YAML study"),
+    "prioritize": ("prioritize", "Export purchase tiers from a frozen assignment list"),
     "reference": ("reference", "Restore reference bond orders and verify ligand identity"),
     "demo": ("demo", "Run a CPU D-MPNN trial on synthetic scores"),
     "catalogue": ("catalogue", "Reconstruct the full supplier catalogue"),
@@ -47,7 +50,8 @@ def main(argv: list[str] | None = None) -> None:
     if argv and argv[0] in STUDY_COMMANDS:
         module = STUDY_COMMANDS[argv[0]][0]
         try:
-            import_module(f"aldock.study.{module}").main(argv[1:])
+            handler = import_module(f"aldock.study.{module}")
+            (handler.initialize if argv[0] == "init" else handler.main)(argv[1:])
         except (ValueError, OSError, ImportError, RuntimeError) as exc:
             parser.exit(2, f"aldock {argv[0]}: {exc}\n")
         return

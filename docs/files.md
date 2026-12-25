@@ -2,7 +2,15 @@
 
 [Study instructions](reproduction.md) · [Methods](methods.md) · [Comparisons](comparisons.md)
 
-This dictionary applies to runs created by `aldock study`. A request is one molecule submitted for a target and arm. A mode is a pose of that molecule. A training label is a successfully scored request admitted to a model's training pool. An experimental assignment is one nominated target–compound pair.
+This dictionary covers both `aldock screen` and the underlying `aldock study` engine. A request is one molecule submitted for a target and arm. A mode is a pose of that molecule. A training label is a successfully scored request admitted to a model's training pool. An experimental assignment is one nominated target–compound pair.
+
+## YAML workspace
+
+Under the configured `workspace`, `resolved/contract.json` records the protocol, target order, input digests and relevant package versions. `resolved/study.json` and `resolved/<target>.json` are the generated engine specifications. `resolved/prepared.json` records catalogue and graph digests. `resolved/engines.json` records the engine hashes and version checks. Each target run lives in `runs/<target>/`. The joint lock is `runs/frozen_<sorted_labels>/`.
+
+`priority_N/` contains all assignments and a separate list of the first N representatives per target. The quote list collapses IDs only if the structures agree across targets. `forms/priority_screen.csv` carries the original assignment digest and contains only first-priority rows. `forms/screen_form.csv` is the complete blank form. Copy forms elsewhere before filling. Changing an exported form causes a subsequent report check to fail.
+
+For the analysis archives and their smaller CSV ledgers, see the [companion data dictionary](../paper/DATA_DICTIONARY.md).
 
 ## Library
 
@@ -76,6 +84,13 @@ The `assays` command reads only a complete locked directory and its supplied ret
 | `kd_form.csv` | `replicate,relation,Kd_nM` | One positive reported value or bound per replicate. Relations can be `=`, `>`, `<`, `>=` or `<=` |
 
 The response table stores 100 times signal divided by the same replicate's mean solvent signal. The program checks that the two dose grids match. Limits are retained as limits. No curve fitting or substitution for unmeasured data is performed.
+
+For a priority-only response file, set the purchase tier explicitly. The command first verifies the complete lock, then restricts the expected assignment list and records its size. The default requires the complete assigned screen. Omitting an expected observation, including a reserve by mistake or reusing the wrong lock raises an error. The threshold and units in this legacy return format are specific to the study.
+
+```bash
+aldock assays runs/primary/runs/frozen_MAP2K4_STK33 runs/returns-10 \
+  --priority-per-target 10 --screen inputs/returned_priority.csv
+```
 
 ## Comparison outputs
 

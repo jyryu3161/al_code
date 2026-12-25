@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!install.sh
+!reproduce.sh
+!constraints/
+!constraints/paper.txt
+!paper/
+!paper/*.py
+!paper/SHA256SUMS
+!paper/LICENSE_ng_plot_kit.txt
+!paper/DATA_DICTIONARY.md
+
+# The model verifier uses the platform environment
+paper/check_models.py

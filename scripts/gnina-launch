@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Resolve the NVIDIA wheel libraries only in the GNINA subprocess.
+set -euo pipefail
+bindir="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+py="${ALDOCK_PYTHON:-${VIRTUAL_ENV:+$VIRTUAL_ENV/bin/python}}"
+py="${py:-python3}"
+libs="$("$py" -I -c 'from pathlib import Path
+import sysconfig
+print(":".join(str(d) for d in sorted(Path(sysconfig.get_path("purelib")).glob("nvidia/*/lib")) if d.is_dir()))')"
+if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then libs="${libs:+$libs:}$LD_LIBRARY_PATH"; fi
+if [[ -n "${ALDOCK_GLIBC_DIR:-}" ]]; then
+    # Optional, for a pre-verified, self-contained runtime on an older host.
+    exec "$ALDOCK_GLIBC_DIR/ld-linux-x86-64.so.2" \
+        --library-path "$ALDOCK_GLIBC_DIR${libs:+:$libs}" "$bindir/gnina" "$@"
+fi
+if [[ -n "$libs" ]]; then export LD_LIBRARY_PATH="$libs"; fi
+exec "$bindir/gnina" "$@"

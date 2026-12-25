@@ -24,6 +24,7 @@ from aldock.study.chemprop_fit import Graphs, Member, fit_committee
 from aldock.study.design import Plan, atomic_table, verified_parts, write_queue
 from aldock.study.dock_batch import file_hash, lock_design
 from aldock.study.graph_store import batches, decode
+from aldock.study.parameters import DEFAULT, settings
 
 
 def priority_indices(scores, ids, count):
@@ -64,7 +65,17 @@ def train(working, obs, plan, seed):
         raise ValueError("No usable training data or repeated graph")
     training = working / "training.parquet"
     _save_or_check(tr, training)
-    spec = ModelSpec(device=plan.device, validation_split="random", validation_fraction=0.2)
+    net = settings(plan).network
+    spec = ModelSpec(
+        device=plan.device,
+        validation_split=net.validation_split,
+        validation_fraction=net.validation_fraction,
+    )
+    groups = None
+    if spec.validation_split == "scaffold":
+        from rdkit.Chem.Scaffolds.MurckoScaffold import MurckoScaffoldSmiles
+
+        groups = [MurckoScaffoldSmiles(smiles=s, includeChirality=False) for s in tr.SMILES]
     lock_design(
         working / "model.json",
         dict(
@@ -80,13 +91,21 @@ def train(working, obs, plan, seed):
             members=plan.members,
             aggregation="mean",
             sd_ddof=0,
+            **({"options": net.model_dump()} if net != DEFAULT.network else {}),
         ),
     )
     done = working / "committee.json"
     if not done.exists():
         graphs = Graphs(tr.SMILES)
         committee = fit_committee(
-            graphs, np.arange(len(tr)), tr.CNNaffinity.to_numpy(), spec, seed, members=plan.members
+            graphs,
+            np.arange(len(tr)),
+            tr.CNNaffinity.to_numpy(),
+            spec,
+            seed,
+            groups=groups,
+            members=plan.members,
+            options=net,
         )
         records = []
         for i, m in enumerate(committee):
@@ -120,6 +139,8 @@ def train(working, obs, plan, seed):
         if file_hash(file) != entry["sha256"]:
             raise ValueError("Changed model checkpoint")
         m = Member.load(file, plan.device)
+        if m.options != net:
+            raise ValueError("Checkpoint settings differ from the study")
         if m.split_seed != seed or m.validation.tolist() != meta["validation_indices"]:
             raise ValueError("Mismatched ensemble split")
         members.append(m)
@@ -248,7 +269,12 @@ def predict_pool(working, catalogue, obs, models, device):
 
 
 def choose(scores, plan, cycle):
-    weight = linear_weight(cycle, plan.cycles) if plan.policy == "weighted" else 0.0
+    params = settings(plan)
+    weight = (
+        linear_weight(cycle, plan.cycles, params.exploration_start, params.exploration_end)
+        if plan.policy == "weighted"
+        else 0.0
+    )
     values = utilities(
         scores["mu"],
         scores.sigma,
@@ -397,8 +423,12 @@ def verify_selection(root, cycle, plan, *, readonly=False):
     def scale(a):
         return (a - np.min(a)) / (np.ptp(a) or 1.0)
 
+    params = settings(plan)
+    step = (cycle - 1) / max(plan.cycles - 1, 1)
     weight = (
-        (0.8 - 0.6 * (cycle - 1) / max(plan.cycles - 1, 1)) if plan.policy == "weighted" else 0.0
+        (params.exploration_start * (1 - step) + params.exploration_end * step)
+        if plan.policy == "weighted"
+        else 0.0
     )
     if not np.isclose(weight, record["alpha"], rtol=0, atol=1e-15):
         raise ValueError("Wrong exploration schedule")

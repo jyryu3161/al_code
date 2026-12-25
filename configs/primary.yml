@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=./screen.schema.json
+# Study restart from inputs. For analysis only use ./reproduce.sh instead.
+# Preserve the 20-cycle weight schedule and close observation after acquisition 15.
+# Paths are relative to this YAML. Each acquisition requests 2 x training_cap.
+format_version: 1
+library: ../inputs/Enamine_screening_collection_202512.csv
+library_sha256: 2ed62389ee5daf79ee98614b900dac4e085af524c97c4cde02e8c84bd2c06e82
+workspace: ../runs/primary
+targets:
+  STK33:
+    reference: ../inputs/reference_STK33.sdf
+    receptor: ../inputs/receptor_STK33.pdbqt
+    panel: ../inputs/STK33_ref.csv
+    seed: 42
+    vina_seed: 76381
+    reference_sha256: 4961ae8ffe80e974972fc9b10a84597c4f64fa285f03dd5d62d445fa8bda2a72
+    receptor_sha256: ef56c0d97e57b1d8b28161c22116af72238c3a7e9a95ef0aa1c0b9298cb2c83a
+    panel_sha256: de2aedf2b45a1f709f51ac9cc2602a6ce2937ae64fb31b4aace1e5209f2f124f
+  MAP2K4:
+    reference: ../inputs/reference_MAP2K4.sdf
+    receptor: ../inputs/receptor_MAP2K4.pdbqt
+    seed: 43
+    vina_seed: 76382
+    reference_sha256: 8701448c9a405a372cf684561294863c88db31ccea926026dfd87fea3cff88a5
+    receptor_sha256: 38084fb31084325222adce2119c570e4664fb7b778fa5dcda8aa1f43468fda44
+engines:
+  vina: ../tools/vina
+  gnina: ../tools/gnina-launch
+  gnina_binary: ../tools/gnina
+  cnn_device: 0
+  vina_sha256: f31f774f723bba7bbe6e9d1c47577020eea9a8da16424284c043d22593570644
+  gnina_sha256: 3340c1f49cd3c7c84d8699182a1c6af13c7fa2a22448d1204640446106f72172
+execution:
+  workers: 22
+  graph_jobs: 8
+  graph_batch_size: 512
+  device: cuda
+design:
+  initial: 4096
+  training_cap: 2048
+  acquisitions: 15
+  schedule_cycles: 20
+  members: 5
+  top: 1000
+  clusters: 30
+  priority_per_target: 10
+docking:
+  exhaustiveness: 8
+  modes: 3
+  energy_range: 5.0
+  box_angstrom: 20.0
+  timeout_s: 14400
+  cnn_seed: 1742
+  cnn_chunk: 32
+parameters:
+  similarity_min: 0.1
+  exploration_start: 0.8
+  exploration_end: 0.2
+  network:
+    hidden_size: 300
+    depth: 3
+    dropout: 0.0
+    ffn_num_layers: 2
+    epochs: 30
+    warmup_epochs: 2
+    batch_size: 50
+    patience: 10
+    init_lr: 0.0001
+    max_lr: 0.001
+    final_lr: 0.0001
+    validation_fraction: 0.2
+    validation_split: random
+  thresholds:
+    rmsd_angstrom: 2.0
+    residue_jaccard: 0.3
+    donor_acceptor_angstrom: 3.5
+    min_angle_degrees: 120.0
+    mcs_timeout_s: 60
+  diversity:
+    dimensions: 50
+    neighbors: 15
+    min_dist: 0.1
+    seed: 42
+    kmeans_restarts: 20
+    kmeans_iterations: 500

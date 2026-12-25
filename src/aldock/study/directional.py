@@ -162,16 +162,18 @@ def hydrogen_bonds(
 
 
 class TemplateContacts:
-    def __init__(self, receptor: Path, reference: Chem.Mol):
+    def __init__(self, receptor: Path, reference: Chem.Mol, *, distance=3.5, minimum_angle=120.0):
+        self.distance = distance
+        self.minimum_angle = minimum_angle
         self.protein = Partner.parse(receptor.read_text())
         self.reference = self.contacts(reference_pdbqt(reference))
         self.residues = {row["residue"] for row in self.reference}
 
     def contacts(self, block):
         query = Partner.parse(block)
-        return hydrogen_bonds(self.protein, query, True) + hydrogen_bonds(
-            query, self.protein, False
-        )
+        return hydrogen_bonds(
+            self.protein, query, True, self.distance, self.minimum_angle
+        ) + hydrogen_bonds(query, self.protein, False, self.distance, self.minimum_angle)
 
     def mode(self, raw, rank):
         modes = parse_modes(raw)
