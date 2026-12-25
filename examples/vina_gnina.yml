@@ -1,0 +1,42 @@
+# Replace local paths before use. The reference must be in the receptor frame.
+library:
+  csv: ../inputs/library.csv
+  similarity_min: 0.10
+  radius: 2
+  bits: 1024
+oracle:
+  kind: vina_gnina
+  objective: maximize
+  executable: ../inputs/vina
+  gnina: ../inputs/gnina
+  receptor: ../inputs/receptor.pdbqt
+  reference_sdf: ../inputs/reference.sdf
+  size: [20, 20, 20]
+  cpu: 1
+  jobs: 2
+  score_batch: 32
+  exhaustiveness: 4
+  modes: 30
+  energy_range: 100
+  gpu: 0
+model:
+  name: mc_dropout
+  device: cuda
+  width: 128
+  dropout: 0.2
+  epochs: 100
+  patience: 10
+  mc_samples: 50
+  validation_fraction: 0.2
+acquisition:
+  name: weighted
+  start: 0.8
+  end: 0.2
+pose:
+  mode: report
+output: ../runs/vina_gnina
+seed: 76381
+initial_size: 128
+batch_size: 32
+cycles: 4
+budget: 256

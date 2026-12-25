@@ -1,0 +1,20 @@
+{
+  "initial": 4096,
+  "batch": 2048,
+  "cycles": 20,
+  "seed": 43,
+  "members": 5,
+  "device": "cuda",
+  "policy": "weighted",
+  "template": true,
+  "exhaustiveness": 8,
+  "modes": 3,
+  "energy_range": 5.0,
+  "box": 20.0,
+  "timeout_s": 14400,
+  "cnn_seed": 1742,
+  "cnn_chunk": 32,
+  "vina_seed": 76382,
+  "clusters": 30,
+  "top": 1000
+}

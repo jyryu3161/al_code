@@ -1,0 +1,6 @@
+CID,SMILES
+T001,Cc1ccc(C)cc1
+T015,CCc1ccc(C#N)cc1
+T029,Nc1ccc(O)cc1
+T043,OCc1ccc(Cl)cc1
+T057,NC(=O)c1ccc(CO)cc1

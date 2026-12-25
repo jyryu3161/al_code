@@ -1,0 +1,41 @@
+# Paths are relative to this YAML. Supply your own prepared receptor and reference.
+library:
+  csv: ../inputs/library.csv
+  similarity_min: 0.1
+  bits: 1024
+  radius: 2
+oracle:
+  kind: qvina
+  executable: ../inputs/qvina2.1
+  receptor: ../inputs/receptor.pdbqt
+  reference_sdf: ../inputs/reference.sdf
+  size: [20, 20, 20]
+  cpu: 1
+  exhaustiveness: 8
+  modes: 3
+  energy_range: 5
+model:
+  name: mc_dropout
+  device: cpu
+  width: 128
+  dropout: 0.2
+  epochs: 100
+  patience: 10
+  mc_samples: 50
+acquisition:
+  name: weighted
+  start: 0.8
+  end: 0.2
+pose:
+  mode: report
+  min_atoms: 6
+  min_coverage: 0.25
+  rmsd_max: 2.0
+  contact_distance: 3.5
+  similarity_min: 0.3
+output: ../runs/qvina
+seed: 42
+initial_size: 256
+batch_size: 64
+cycles: 8
+budget: 768

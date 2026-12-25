@@ -1,0 +1,25 @@
+# Small deterministic replay with synthetic, non-experimental labels.
+library:
+  csv: toy.csv
+  initial_csv: starting.csv
+oracle:
+  kind: replay
+  score_column: score
+model:
+  name: mc_dropout
+  device: cpu
+  width: 32
+  epochs: 12
+  batch_size: 8
+  mc_samples: 12
+  prediction_chunk: 7
+acquisition:
+  name: weighted
+  start: 0.8
+  end: 0.2
+output: ../runs/demo
+seed: 171
+initial_size: 14
+batch_size: 4
+cycles: 4
+budget: 30

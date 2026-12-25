@@ -1,0 +1,23 @@
+{
+  "catalogue": "../../runs/catalogue",
+  "output": "../../runs/discovery",
+  "vina": "../../tools/vina",
+  "gnina": "../../tools/gnina",
+  "cnn_device": 0,
+  "stop_after": 15,
+  "runs": {
+    "STK33": {
+      "target": "STK33",
+      "plan": "STK33.json",
+      "reference": "../../inputs/reference_STK33.sdf",
+      "receptor": "../../inputs/receptor_STK33.pdbqt",
+      "panel": "../../inputs/STK33_ref.csv"
+    },
+    "MAP2K4": {
+      "target": "MAP2K4",
+      "plan": "MAP2K4.json",
+      "reference": "../../inputs/reference_MAP2K4.sdf",
+      "receptor": "../../inputs/receptor_MAP2K4.pdbqt"
+    }
+  }
+}

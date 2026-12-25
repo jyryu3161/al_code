@@ -1,0 +1,6 @@
+CID,SMILES,pose_rank,vina_energy,CNNaffinity,CNNscore
+A,COc1ccccc1,1,-7.8,5.4,0.80
+A,COc1ccccc1,2,-7.2,6.2,0.51
+B,CNc1ccccc1,1,-7.4,5.8,0.88
+C,OC1CCCCC1,1,-6.3,5.3,0.70
+D,Cc1cccnc1,1,-8.1,5.1,0.74

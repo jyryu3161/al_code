@@ -1,0 +1,25 @@
+# Direct dependency constraints for Linux x86-64, Python 3.10.
+# The CPU and CUDA builds of the same Torch release are selected by the installation index.
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.6.1
+torch==2.8.0
+rdkit==2025.9.6
+pydantic==2.9.2
+pyyaml==6.0.2
+meeko==0.7.1
+gemmi==0.6.5
+chemprop==1.6.1
+pandas==2.3.3
+xgboost==2.1.2
+pyarrow==23.0.1
+pytest==9.0.2
+pytest-cov==7.0.0
+ruff==0.15.1
+
+umap-learn==0.5.9.post2
+numba==0.61.0
+llvmlite==0.44.0
+pynndescent==0.5.13
+filelock==3.25.2
+joblib==1.5.3
